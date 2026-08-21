@@ -1,0 +1,17 @@
+# core engine
+numpy>=1.26
+pandas>=2.1
+openpyxl>=3.1
+pydantic>=2.5
+
+# demo server + PDF export
+fastapi>=0.110
+uvicorn>=0.27
+fpdf2>=2.7
+
+# optional: the natural-language layer. The planner runs fully without it —
+# see planner/llm.py, which falls back to a deterministic offline explainer.
+anthropic>=0.25
+
+# tests
+pytest>=8.0

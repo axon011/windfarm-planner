@@ -1,0 +1,167 @@
+# SYSTEM DESIGN
+
+*Read `ANALYSIS.md` first (what the problem is). This is how the engine is built for
+it — derived deliberately from what the first implementation taught, so every lesson
+is designed-in up front instead of discovered again as a bug.*
+
+## 0. Why a second build
+
+The first implementation works and produced trustworthy numbers. The second is
+**the same architecture re-derived on purpose**: the things the first one learned
+by hitting bugs, changing its mind, and being picked apart in review are encoded
+here as principles before a line of engine code. Nothing here is novelty for its
+own sake.
+
+## 1. Design goals
+
+| Goal | What it buys |
+|---|---|
+| Exact, validated constraint core | the constraint interaction is the real problem; everything downstream rests on it |
+| Documented, defensible trade-offs | every architectural choice can be argued for out loud, not just asserted |
+| AI at the edge, engine audited | the maths is deterministic and checkable; the LLM only narrates |
+| Two-tab UI, plain-English answers | a non-technical colleague can act on it without reading code |
+| Validation, audit, data-safety, cost meter | the failure modes are named and instrumented, not hoped away |
+| Weather-risk-decision framing | it answers the question behind the question, not just the literal ask |
+
+## 2. What the first build taught → principles baked into the second
+
+| First-build observation (bug / critique / result) | Principle designed-in here |
+|---|---|
+| 2nd crane gave €0 saving — relocations serialised all main-crane work | **Every physical resource is its own single-server queue** (per-unit crane keys + per-unit relocation chains) |
+| A single shared crew defeated the 2nd crane entirely | **Crews are dedicated (one per task per turbine), unlimited supply** — no pooled option; resources are unlimited but mob-cost-limited, so crane count is a **decision variable**, not a toggle |
+| A "stormy year" was really the wind record ending | **Classify failures**: data-boundary (runway guard) vs genuine weather; never silently drop a year |
+| Chat broke on consecutive / meta questions | **LLM strictly at the edge**: deterministic keyword routing *before* any call; `ask()` never raises; meta intent first |
+| Code hard-coded "Main Crane is dominant" | **Never hard-code a claim the data should decide** — top driver read from the breakdown live |
+| Hand-transcribed constants, spot-checked only, two sources of truth | **Single source of truth**: parse the workbook once into a Pydantic-validated model; full-field drift guard |
+| UI levers desynced from the shown plan | **Explicit UI state discipline** (staged `_pending` writes, keyed widgets) |
+| Exact solvers waste effort on a problem this shape | **Greedy simulator + small policy search + optimality floor** to *certify* near-optimality, not an MILP |
+| "What if you had a live forecast?" | **A single weather seam** (`WindField`) so historical-hindsight and a production forecast are interchangeable |
+
+## 3. Regression targets (the numbers the test suite pins)
+
+These are the current verified outputs, computed from the synthetic dataset in
+`data/`. The engine is correct only if it reproduces them (±rounding); they are the
+test suite's assertions.
+
+- Worked example: latest legal start for a 5 h ≤9 m/s lift = **15:00**.
+- Naive (15 Nov start, 1 main crane): **P50 €5.59M · P90 €6.04M · P50 span 189 days**, feasible **19/19** weather-years.
+- Seasoned (15 Jul start, 2 main cranes): **P50 €3.77M · P90 €4.20M · P50 span 72 days**, feasible **19/19**.
+- Single-year deterministic (2020 weather): Nov / 1 crane = **€6.32M · 191 d**; Jul / 2 cranes = **€3.36M · 56 d**.
+- A summer start is cheaper and shorter than a November start, at every crane count.
+- Every scheduled plan passes `audit()` with zero violations.
+
+## 4. Architecture — a one-way pipeline with three seams
+
+```
+ data/ExecutionData.xlsx ─┐
+                          ├─► planner/workbook.py ──► Workbook (typed, validated) ┐
+ data/WindData.csv ───────┴─► planner/winddata.py ─► DataFrame                    │
+                                                                                  ▼
+                                 planner/weather.py  ── WindField  ◄════ SEAM 1 (weather)
+                                        │  feasibility predicate (A/B/D)
+                                        ▼
+                                 planner/scheduler.py ── run() → [Scheduled], audit()
+                                        │           resource keys ◄═ SEAM 2 (single-server)
+                                        ▼
+                                 planner/cost.py ── compute() → total + per-turbine
+                                        ▼
+                                 planner/risk.py ── sweep() → P50/P90 across 19 years
+                                        ▼
+                                 planner/optimize.py ── recommend() + optimality floor
+                                        ▼
+                        ┌───────────────┴───────────────┐
+                        ▼                                ▼
+              planner/explain.py (why-traces)      ScenarioSummary ◄═ SEAM 3 (data-safety)
+                        ▼                                ▼
+                        └──────────► planner/llm.py (LLM narration, metered) ◄─ aggregates only
+                                        ▼
+                                 demo/server.py (decider tab + auditor tab)
+```
+
+The pipeline is **one-way and deterministic**: data in → schedule → cost → risk →
+decision → explanation. The LLM hangs off the side and only ever reads the
+aggregate summary.
+
+### The three seams (where flexibility lives)
+1. **Weather seam — `WindField`.** The scheduler asks it one question: *"is hour i
+   feasible for this activity?"* It doesn't know or care whether the answer comes
+   from the 20-year record (today) or a live forecast / GraphCast-class model
+   (production). Swapping weather source = swapping this object. No scheduler change.
+2. **Resource seam — string keys.** Cranes and crews are both just single-server
+   queues addressed by a key (`Main Crane#u0`, `Installation Worker#Main Crane#u0`).
+   Adding a crane, splitting a crew, or pooling crews is a change in *how keys are
+   minted*, nothing else. This is what makes the crane-count and crew-model levers
+   one-liners.
+3. **Data-safety seam — `ScenarioSummary`.** A ~150-token aggregate is the *only*
+   thing that crosses from the engine to the LLM. The cost model and the 175k wind
+   rows never do. Security is an architectural boundary, not a library.
+
+## 5. Component contracts
+
+| Module | Responsibility | In → Out | Key decision (Δ from the first build) |
+|---|---|---|---|
+| `planner/workbook.py` | Parse+validate the Excel | path → `Workbook` | **Parse-once Pydantic model, full-field validation** (was hand-transcribed constants) |
+| `planner/winddata.py` | Load the wind series | csv → DataFrame(+hour/dow/month) | lru-cached; skip units row |
+| `planner/weather.py` | Feasibility predicate | `WindField`, from_i, activity → (start,end)\|None | vectorised sliding-window masks; A/B/D; holidays; **validated vs worked example** |
+| `planner/scheduler.py` | Place all ~290 tasks | policy → `[Scheduled]`; `audit()` | **multi-rule** resource-pipelined (6 tie-break rules, keep cheapest — measurably better than plain greedy, deterministic); per-unit keys; unlimited crews; audit is a *separate proof* |
+| `planner/cost.py` | Price a schedule | `[Scheduled]` → total + per-turbine + buckets | every € → workbook cell; **top driver data-driven** |
+| `planner/risk.py` | Weather distribution | policy → P50/P90 + `ScenarioSummary` | 19-year sweep; **runway guard classifies failures** |
+| `planner/optimize.py` | Decide + certify | (gust, crew) → recommendation; floor/gap | grid × robust score `P50+λ(P90−P50)`; **perfect-weather floor** |
+| `planner/explain.py` | Causal why-traces | schedule, target → chain | DAG walk; weather vs resource attribution |
+| `planner/llm.py` | LLM at the edge | question, summary → text | **route before call; aggregates-only; ledger; never raises** |
+| `demo/server.py` | Two-tab UI | — | decider tab + auditor tab; levers; theme |
+
+## 6. Cross-cutting decisions
+
+- **Single source of truth.** Values live in the workbook; code holds only a
+  name→key slug map and the archetype interpretation. Full-field validation on load.
+- **Determinism.** No RNG in the core; seed anything that needs it (a future GRASP
+  pass). Same inputs → identical schedule → reproducible numbers.
+- **Validation ≠ audit.** `weather.validate_worked_example()` proves the *kernel*
+  reproduces a hand-computed case; `scheduler.audit()` independently proves each
+  *schedule* is legal. Two separate checks, run in tests and shown in the auditor tab.
+- **Resources: unlimited, mob-cost-limited.** Crews are dedicated —
+  one per task per turbine, scaling with parallelism; no pooled option. Crane count is a
+  **decision variable** the optimiser searches (1–4; beyond 4 is provably dominated —
+  verified optimum = 2 main cranes). Mob cost vs time-on-site is *the* trade the optimiser weighs.
+- **Scheduler = multi-rule, not plain greedy.** Empirically, a fixed-tie-break greedy runs
+  up to ~13% too expensive in stormy years; a portfolio of ~6 deterministic tie-break rules
+  (keep the cheapest) recovers 83–96% of any search's gain in ~100ms, deterministically.
+  Plain greedy for the broad optimiser search; multi-rule to refine the winning plan.
+- **LLM boundary.** Cheap model (Haiku-class), keyword routing, cache-by-hash,
+  ledgered spend, graceful offline fallback; only `ScenarioSummary` crosses.
+
+## 7. Non-functional budgets
+
+- **Performance:** one schedule < 1 s; a 19-year sweep a few seconds (vectorised
+  masks + lru_cache). The 24-plan optimiser search in ~10 s.
+- **AI cost:** ~$0.001/call, cached, with a live meter — the narration layer is
+  rounding error against the engine, and it stays that way by design.
+- **Data-safety:** aggregates-only across the LLM boundary.
+- **Deployability (design-only):** containerise → a managed container service;
+  secrets in a vault; SSO auth; the assistant could surface inside whatever chat
+  tool the commercial team already lives in. Stated as roadmap, not built.
+
+## 8. Deferred, explicitly
+
+Turbine-order optimisation (identical turbines), exact MILP/CP-SAT, mid-project
+demob/re-mob, equipment failure, live forecast feed, multi-site. Each is a stated
+assumption, and §4's seams make each a localised future change, not a rewrite.
+
+## 9. Build order (each gated by the one before)
+
+1. `planner/workbook.py` — data layer
+2. `planner/winddata.py` — wind loader
+3. `planner/weather.py` — constraint kernel + worked-example validation
+4. `planner/scheduler.py` — greedy scheduler + audit
+5. `planner/cost.py` — cost engine
+6. `planner/risk.py` + `planner/optimize.py` — sweep, recommender, floor
+7. `planner/explain.py` + `planner/llm.py` — why-traces + LLM boundary
+8. `demo/server.py` + `tests/` — UI + regression suite against §3 targets
+
+## 10. How we know it's right
+
+The §3 regression targets are the acceptance test. The build is done when: the
+worked example validates, every plan audits clean, the naive and seasoned numbers
+reproduce within rounding, and the optimiser recommends the summer/2-crane plan with
+a certified floor gap. Only then does it ship.
