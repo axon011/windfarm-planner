@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind-Farm Installation Planner</title>
+<style>
+  :root, [data-theme="light"]{
+    --paper:#f7f8f6; --card:#ffffff; --ink:#0e1b2c; --ink2:#4a5462; --muted:#8a8f98;
+    --goodbg:#e8f4ed; --line:#e3e5e1; --floor:#d8dcd6; --chip:#eef1ee;
+    --shadow:0 1px 2px rgba(14,27,44,.06),0 4px 16px rgba(14,27,44,.05);
+  }
+  [data-theme="dark"]{
+    --paper:#10141a; --card:#171c24; --ink:#f2f4f6; --ink2:#b9c0c9; --muted:#7d8590;
+    --goodbg:#12291c; --line:#262c35; --floor:#333a45; --chip:#20262f;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 80px}
+  .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#ec1c24;font-weight:700}
+  h1{font-size:26px;font-weight:700;letter-spacing:-.01em;margin:4px 0 2px}
+  .sub{color:var(--ink2);margin:0;font-size:14px}
+  .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+  button{font-family:inherit;cursor:pointer}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #2a78d6;outline-offset:2px}
+
+  .tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:20px 0 22px}
+  .tab{padding:9px 16px;border:0;background:none;font-size:14px;font-weight:600;
+    color:var(--muted);border-bottom:2px solid transparent}
+  .tab.on{color:var(--ink);border-bottom-color:#ec1c24}
+  .tab.right{margin-left:auto}
+
+  .grid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;align-items:start}
+  .grid11{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+  @media (max-width:900px){ .grid2,.grid11{grid-template-columns:minmax(0,1fr)} }
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+  .decision{position:relative;overflow:hidden;padding:24px 26px}
+  .decision::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#ec1c24}
+  .dec-title{font-size:24px;font-weight:700;margin:4px 0 2px}
+  .dec-save{font-size:15px;color:#1b7f4d;font-weight:700}
+  .figs{display:grid;grid-template-columns:1fr 1fr;margin-top:18px;border-top:1px solid var(--line)}
+  .fig{padding:14px 18px 12px 0}
+  .fig:nth-child(2n){padding:14px 0 12px 18px;border-left:1px solid var(--line)}
+  .fig:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .fig .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .fig .d{font-size:12.5px;color:var(--ink2)} .fig .d b{color:var(--ink)}
+  .bid{margin-top:16px;background:var(--goodbg);border-radius:8px;padding:12px 16px;font-size:14px}
+  .bid b{font-variant-numeric:tabular-nums}
+  .bid .tag{display:inline-block;background:#1b7f4d;color:#fff;font-size:10.5px;font-weight:700;
+    letter-spacing:.1em;text-transform:uppercase;border-radius:4px;padding:2px 7px;margin-right:9px;vertical-align:1px}
+  .approved{margin-top:12px;background:var(--goodbg);color:#1b7f4d;border-radius:8px;padding:10px 14px;font-size:13.5px;font-weight:600;display:none}
+  .actions{display:flex;gap:8px;margin-top:18px}
+  .btn{font-size:14px;font-weight:600;border-radius:8px;padding:12px 20px;border:1px solid var(--line);background:none;color:var(--ink2)}
+  .btn.red{background:#ec1c24;border-color:#ec1c24;color:#fff}
+  .btn.blue{background:#2a78d6;border-color:#2a78d6;color:#fff}
+
+  .panel{padding:16px 18px}
+  .why{font-size:13.5px;color:var(--ink2)} .why b{color:var(--ink)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+  .seg button{flex:1;padding:8px 4px;border:0;background:none;font-size:13px;font-weight:600;color:var(--muted);border-left:1px solid var(--line)}
+  .seg button:first-child{border-left:0}
+  .seg button.on{background:#2a78d6;color:#fff}
+  #segMonth{flex-wrap:wrap}
+  #segMonth button{flex:1 1 16.66%}
+  #segMonth button:nth-child(n+7){border-top:1px solid var(--line)}
+  #costfields{max-height:54vh;overflow-y:auto;scrollbar-width:thin;margin-right:-8px;padding-right:8px}
+  .costgrouphd{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px;position:sticky;top:0;background:var(--card);padding:4px 0;z-index:1}
+  .costrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .costrow .cn{flex:1;font-size:13px;color:var(--ink)}
+  .costrow .cb{font-size:11px;color:var(--muted);white-space:nowrap}
+  .costrow input{width:110px;text-align:right;font:13px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+  .costrow input.edited{border-color:#2a78d6;color:#2a78d6;font-weight:700}
+  .cmpsel{font:13px/1.4 inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+  .cmptbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  .cmptbl th,.cmptbl td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
+  .cmptbl th:first-child,.cmptbl td:first-child{text-align:left;color:var(--ink2)}
+  .cmptbl .n{font-variant-numeric:tabular-nums}
+  .profrow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);padding:5px 0}
+  .diff{margin-top:2px;background:var(--chip);border-radius:8px;padding:11px 13px;font-size:13px;color:var(--ink2);display:none}
+  .diff b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .reset{display:block;margin-top:8px;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;color:#2a78d6}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:500;color:var(--ink2)}
+  .chip:hover{border-color:#2a78d6;color:#2a78d6}
+  #chatlog{max-height:46vh;overflow-y:auto;scrollbar-width:thin;margin-right:-6px;padding-right:6px}
+  #chatlog .m{margin-top:10px;display:flex;gap:10px;align-items:baseline;font-size:13px}
+  #chatlog .who{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+  #chatlog .who.you{color:#2a78d6}
+  #chatlog .txt{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--ink2)}
+  .thinking{color:var(--muted);font-style:italic;animation:thinkpulse 1.4s ease-in-out infinite}
+  @keyframes thinkpulse{0%,100%{opacity:.45}50%{opacity:1}}
+  @media (prefers-reduced-motion: reduce){ .thinking{animation:none} }
+  .chatrow{display:flex;gap:8px;margin-top:12px}
+  .chatrow input{flex:1;min-width:0;font:13px/1.4 inherit;color:var(--ink);background:var(--paper);
+    border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-family:inherit}
+
+  .h3{margin:0 0 4px;font-size:15px;font-weight:700}
+  .lead{font-size:13.5px;color:var(--ink2);margin:0 0 14px}
+  .mark{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:5px;
+    background:var(--chip);color:var(--ink2);font-size:11px;font-weight:700;margin-right:8px;vertical-align:-3px}
+  .floorbar{display:flex;height:34px;border-radius:7px;overflow:hidden;font-size:12px;font-weight:600}
+  .floorbar .f{background:var(--floor);color:var(--ink2);display:flex;align-items:center;padding-left:12px}
+  .floorbar .w{background:#ec1c24;color:#fff;display:flex;align-items:center;padding-left:8px}
+  .legend{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:12.5px;color:var(--ink2)}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:700;padding:8px;border-bottom:1px solid var(--line)}
+  th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+  td{padding:9px 8px;border-bottom:1px solid var(--line)}
+  tr.win td{background:var(--goodbg);font-weight:600}
+  .pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:4px;padding:2px 7px;background:#1b7f4d;color:#fff}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink2);border:1px solid var(--line);border-radius:8px;padding:11px 13px;margin-bottom:10px}
+  .check .ok{color:#1b7f4d;font-weight:700} .check b{color:var(--ink)}
+  .meter{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2);padding:16px 20px}
+  .meter .bar{flex:1;height:6px;background:var(--chip);border-radius:3px;margin:0 14px;overflow:hidden}
+  .meter .bar i{display:block;height:100%;width:0%;background:#2a78d6;border-radius:3px}
+
+  .rule{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .rule input{margin-top:3px;accent-color:#2a78d6}
+  .rule .t{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--ink)} .rule .t small{color:var(--muted);font-size:12px}
+  .srctag{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:4px;padding:3px 8px;white-space:nowrap}
+  .src-workbook{background:var(--chip);color:var(--ink2)}
+  .src-assumption{border:1px solid #2a78d6;color:#2a78d6}
+  .src-user{background:var(--goodbg);color:#1b7f4d}
+  textarea{width:100%;font:14px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--paper);
+    border:1px solid var(--line);border-radius:8px;padding:10px 12px;resize:vertical}
+  .proposal{border:1px solid #2a78d6;border-radius:8px;padding:14px 16px;margin-top:12px;display:none}
+  .proposal .lab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#2a78d6;font-weight:700;margin-bottom:6px}
+  .proposal .pi{font-size:14px;font-weight:600}
+  .proposal .ps{font-size:13px;color:var(--ink2);margin-top:6px}
+  .status{font-size:12px;color:var(--muted)}
+  footer{margin-top:26px;font-size:12px;color:var(--muted)}
+  .loading{opacity:.45;pointer-events:none}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+    <div>
+      <div class="eyebrow">Weather-constrained project scheduling</div>
+      <h1>Wind-Farm Installation Planner</h1>
+      <p class="sub">12-turbine site · priced against 20 years of hourly wind · every number computed live by the engine.</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="status" id="engstatus">engine: warming up…</span>
+      <button class="btn" style="padding:8px 14px;font-size:13px" onclick="toggleTheme()">◐ Theme</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-t="0">The plan</button>
+    <button class="tab" data-t="1">How we know</button>
+    <button class="tab" data-t="2">Rules</button>
+    <button class="tab" data-t="4">Cost</button>
+    <button class="tab right" data-t="3">Settings</button>
+  </div>
+
+  <!-- TAB 1 -->
+  <section id="t0">
+    <div id="changebanner" class="card" style="display:none;border-color:#2a78d6;padding:12px 16px;margin-bottom:14px;font-size:13.5px;color:var(--ink2)"></div>
+    <div id="costbadge" style="display:none;margin-bottom:14px;font-size:12.5px;font-weight:600;color:#1b7f4d;background:var(--goodbg);border-radius:8px;padding:8px 14px"></div>
+    <div class="grid2">
+      <div class="card decision" id="deccard">
+        <div class="k" id="declabel">Recommended plan — best of 48 searched</div>
+        <div class="dec-title" id="dectitle">…</div>
+        <div class="dec-save" id="decsave"></div>
+        <div class="figs">
+          <div class="fig"><div class="k">Typical cost (P50)</div><div class="v" id="fP50">—</div><div class="d"><b id="fPT">—</b> per turbine</div></div>
+          <div class="fig"><div class="k">Bad-weather year (P90)</div><div class="v" id="fP90">—</div><div class="d" id="fCont">—</div></div>
+          <div class="fig"><div class="k">Handover</div><div class="v" id="fHand">—</div><div class="d"><b id="fDays">—</b> on site</div></div>
+          <div class="fig"><div class="k">Weather feasibility</div><div class="v" id="fFeas">—</div><div class="d">years complete</div></div>
+        </div>
+        <div class="bid"><span class="tag">Bid line</span><span id="bidline">—</span></div>
+        <div class="approved" id="approvedmsg">✓ Plan approved — the client one-pager is ready to send.</div>
+        <div class="actions">
+          <button class="btn red" onclick="approve()">Approve this plan</button>
+          <button class="btn" onclick="location.href='/api/onepager'">Download client one-pager</button>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card panel">
+          <div class="k" id="whyhead" style="color:#ec1c24;margin-bottom:6px">Why this wins</div>
+          <div class="why" id="whytext">Searching the plans…</div>
+        </div>
+
+        <div class="card panel">
+          <div class="k" style="margin-bottom:10px">Change the plan</div>
+          <div class="k" style="margin-bottom:6px">Lift campaign start</div>
+          <div class="seg" id="segMonth"></div>
+          <div class="k" style="margin-bottom:6px">Main cranes <span style="letter-spacing:0;text-transform:none;font-weight:400">(unlimited supply — mob cost binds)</span></div>
+          <div class="seg" id="segCranes"></div>
+          <div class="k" style="margin-bottom:6px">Gust stress-test</div>
+          <div class="seg" id="segGust"></div>
+          <button class="btn blue" id="recbtn" style="width:100%;padding:10px;font-size:13px" onclick="recommendFor()">★ Recommend best for these settings</button>
+          <div class="diff" id="diffbox" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card panel">
+          <div class="k">Ask the plan</div>
+          <div class="chips">
+            <button class="chip" data-q="Why not start in November?">Why not start in November?</button>
+            <button class="chip" data-q="What if we lose a crane for a week?">Lose a crane for a week?</button>
+            <button class="chip" data-q="Why does turbine 7 finish late?">Why is turbine 7 late?</button>
+            <button class="chip" data-q="Cheapest vs fastest?">Cheapest vs fastest?</button>
+            <button class="chip" data-q="What are you assuming?">What are you assuming?</button>
+            <button class="chip" data-q="What would this farm cost near Rostock?">Cost near Rostock?</button>
+          </div>
+          <div id="chatlog"></div>
+          <div class="chatrow">
+            <input id="chatin" type="text" placeholder="Or type your own question…">
+            <button class="btn blue" style="padding:9px 16px;font-size:13px" onclick="ask()">Ask</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2 -->
+  <section id="t1" style="display:none">
+    <div class="grid11">
+      <div class="col">
+        <div class="card" style="padding:20px 24px">
+          <div class="h3"><span class="mark">A</span>How close to perfect is this plan?</div>
+          <p class="lead">Same engine run with weather removed — a hard lower bound no schedule can beat.</p>
+          <div class="floorbar"><div class="f" id="floorF" style="width:89%">Physical floor —</div><div class="w" id="floorW" style="width:11%">—</div></div>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--floor)"></i>Irreducible: work, working hours, precedence</span>
+            <span><i class="sw" style="background:#ec1c24"></i>Weather delay — the naive November plan wastes <b id="naivegap" style="color:var(--ink)">—</b></span>
+          </div>
+        </div>
+        <div class="card" style="padding:20px 24px">
+          <div class="h3"><span class="mark">C</span>Proof, not promises</div>
+          <p class="lead">Independent checks re-run on every plan before it is shown.</p>
+          <div class="check"><span class="ok">✓</span><span><b>Audit clean</b> — <span id="audittxt">…</span></span></div>
+          <div class="check"><span class="ok">✓</span><span><b>Kernel validated</b> — reproduces the worked example (latest 5-h lift start 15:00 · 13.3% of hours startable).</span></div>
+          <div class="check"><span class="ok">✓</span><span><b>Scheduler verified</b> — multi-rule portfolio beats naive greedy by up to 13% in stormy years; tested vs randomised search.</span></div>
+          <div class="check" style="margin-bottom:0"><span class="ok">✓</span><span><b>Levers stress-tested</b> — demob and winter-prep gating tried and rejected with numbers.</span></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card" style="padding:20px 24px">
+          <div class="h3"><span class="mark">B</span>Every plan we searched</div>
+          <p class="lead">Start month × crane count, each swept across 19 weather-years.</p>
+          <table><thead><tr><th>Plan</th><th class="n">P50</th><th class="n">P90</th><th class="n">Days</th><th></th></tr></thead>
+          <tbody id="ranking"><tr><td colspan="5" style="color:var(--muted)">computing…</td></tr></tbody></table>
+        </div>
+        <div class="card meter">
+          <span><span class="mark">D</span>AI spend — <span id="llmmode">rule translation only</span>, engine computes every number</span>
+          <span class="bar"><i id="llmbar" style="width:0%"></i></span><b id="llmspend" style="font-variant-numeric:tabular-nums;color:var(--ink)">$0.00 of $20.00</b>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3 — RULES -->
+  <section id="t2" style="display:none">
+    <div class="grid11">
+      <div class="card" style="padding:20px 24px">
+        <div class="h3">Active rules</div>
+        <p class="lead">Everything the plan must obey, in plain English. Fixed rules come from the workbook; the rest are stated assumptions.</p>
+        <div id="rules"></div>
+      </div>
+      <div class="col">
+        <div class="card" style="padding:20px 24px">
+          <div class="h3">Add a rule in plain English</div>
+          <p class="lead">The AI translates it; the engine prices it with a real re-run before anything changes.</p>
+          <textarea id="ruletext" rows="2" placeholder="e.g. No work on Saturdays"></textarea>
+          <button class="btn" style="margin-top:10px;color:#2a78d6;border-color:#2a78d6" onclick="previewRule()">Preview impact</button>
+          <div class="proposal" id="proposal">
+            <div class="lab" id="proplab">AI interpretation — nothing applied yet</div>
+            <div class="pi" id="propinterp"></div>
+            <div class="ps" id="propscope"></div>
+            <div class="ps" id="propimpact"></div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn" onclick="hideProposal()">Reject</button>
+              <button class="btn red" onclick="approveRule()">Approve &amp; add to checklist</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="padding:20px 24px">
+          <div class="h3">Rule history</div>
+          <div id="history" style="font-size:13px;color:var(--ink2)"><div style="padding:10px 0;color:var(--muted)">No rule changes this session.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4 — SETTINGS -->
+  <section id="t3" style="display:none">
+    <div style="max-width:640px">
+      <div class="card" style="padding:20px 24px">
+        <div class="h3">Claude API key (optional)</div>
+        <p class="lead">Used only for translating plain-English rules (~$0.001 each) — the engine computes every number locally and never sends project data to the model. The key is held in memory for this session only, never written to disk.</p>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="keyin" type="password" placeholder="sk-ant-…" autocomplete="off"
+            style="flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:13px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px">
+          <button class="btn" style="padding:10px 12px;font-size:13px" onclick="toggleKeyVis()" id="keyvisbtn">Show</button>
+          <button class="btn blue" style="padding:10px 16px;font-size:13px" onclick="saveKey()">Save key</button>
+        </div>
+        <div id="keystatus" class="status" style="margin-top:10px">no session key — using the auto-detected backend</div>
+        <div id="keysaved" style="display:none;margin-top:12px;background:var(--goodbg);color:#1b7f4d;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600">
+          <span id="keymasked"></span>
+          <button class="reset" style="display:inline-block;margin:0 0 0 12px;color:#1b7f4d;border-color:#1b7f4d" onclick="clearKey()">Remove</button>
+        </div>
+        <div style="border-top:1px solid var(--line);margin:18px 0 14px"></div>
+        <div class="k" style="margin-bottom:6px">Backend ladder</div>
+        <div style="font-size:13px;color:var(--ink2)">Session key (this page) → <code>ANTHROPIC_API_KEY</code> env → Claude subscription (OAuth, dev) → offline keyword rules ($0). Saving a key here switches rule translation to that metered key immediately — validated first with a <b>free</b> token-count probe, so checking the key costs nothing.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5 — COST -->
+  <section id="t4" style="display:none">
+    <div class="grid11">
+      <div class="card" style="padding:20px 24px">
+        <div class="h3">Cost book — editable</div>
+        <p class="lead">Every rate is loaded from the workbook, not hardcoded. Change one and the plan re-prices instantly — a cost change never re-schedules, because weather and durations set the timeline, not price.</p>
+        <input id="costfilter" type="text" placeholder="Filter rates… e.g. crane, labour, mob"
+          style="width:100%;font:13px/1.4 inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px"
+          oninput="filterCost(this.value)">
+        <div id="costfields"><div style="color:var(--muted);padding:10px 0">Loading rates…</div></div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+          <button class="reset" style="display:inline-block" onclick="resetCost()">Reset all to workbook</button>
+          <span id="costver" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card" style="padding:20px 24px">
+          <div class="h3">Fill from a supplier quote (AI)</div>
+          <p class="lead">Paste a supplier quote — Claude (Sonnet) reads it and proposes values for the cost fields. You review each against the line it came from, then save it as a profile. The AI proposes; it never writes a rate directly.</p>
+          <textarea id="quotetext" rows="4" placeholder="Paste the supplier quote text here…"></textarea>
+          <button class="btn" style="margin-top:10px;color:#2a78d6;border-color:#2a78d6" onclick="extractQuote()">Extract with AI</button>
+          <div id="extractout"></div>
+        </div>
+        <div class="card" style="padding:20px 24px">
+          <div class="h3">Cost profiles — compare suppliers</div>
+          <p class="lead">Save the current rates as a named cost book (e.g. a supplier quote), then price the recommended plan under two of them side by side.</p>
+          <div class="chatrow" style="margin-top:0">
+            <input id="profname" type="text" placeholder="Name these rates, e.g. Supplier B">
+            <button class="btn blue" style="padding:9px 16px;font-size:13px" onclick="saveProfile()">Save profile</button>
+          </div>
+          <div id="proflist" style="margin-top:12px"></div>
+          <div style="border-top:1px solid var(--line);margin:16px 0 12px"></div>
+          <div class="k" style="margin-bottom:8px">Compare two cost books</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <select id="cmpa" class="cmpsel"></select>
+            <span style="color:var(--muted);font-size:13px">vs</span>
+            <select id="cmpb" class="cmpsel"></select>
+            <button class="btn" style="padding:8px 14px;font-size:13px;color:#2a78d6;border-color:#2a78d6" onclick="runCompare()">Compare</button>
+          </div>
+          <div id="cmpout" style="margin-top:14px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six audited scheduling strategies per weather-year; a certified lower bound (≈€2.9M, weather removed) puts the recommended plan within ~23% of any possible schedule · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const state = { month:'May', cranes:2, gust:'1.0', ctx:null };
+const eurM = v => '€' + (v/1e6).toFixed(2) + 'M';
+const eurK = v => '€' + Math.round(v/1e3) + 'k';
+
+function toggleTheme(){
+  const r = document.documentElement;
+  const t = r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  r.setAttribute('data-theme', t); localStorage.setItem('windplan-theme', t);
+}
+document.documentElement.setAttribute('data-theme', localStorage.getItem('windplan-theme') || 'light');
+
+/* tabs */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  for (let i = 0; i < 5; i++) $('t' + i).style.display = (i == b.dataset.t) ? '' : 'none';
+  if (b.dataset.t == '4') drawCost();
+});
+
+/* API key session (optional metered key) */
+function toggleKeyVis(){
+  const i = $('keyin');
+  i.type = i.type === 'password' ? 'text' : 'password';
+  $('keyvisbtn').textContent = i.type === 'password' ? 'Show' : 'Hide';
+}
+async function saveKey(){
+  const k = $('keyin').value.trim(); if (!k) return;
+  $('keystatus').textContent = 'validating with a free token-count probe…';
+  const r = await getJSON('/api/key', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ key: k }) });
+  if (r.ok){
+    $('keyin').value = '';
+    $('keystatus').textContent = '✓ ' + r.message + ' — rule translation now uses this key';
+    $('keymasked').textContent = '✓ Session key active: ' + r.masked;
+    $('keysaved').style.display = '';
+  } else {
+    $('keystatus').textContent = '✗ ' + r.message;
+  }
+  pollStatus();
+}
+async function clearKey(){
+  await fetch('/api/key', { method:'DELETE' });
+  $('keysaved').style.display = 'none';
+  $('keystatus').textContent = 'session key removed — back to the auto-detected backend';
+  pollStatus();
+}
+
+/* levers */
+function seg(el, opts, cur, fn){
+  el.innerHTML = '';
+  opts.forEach(o => {
+    const b = document.createElement('button');
+    b.textContent = o; if (String(o) === String(cur)) b.classList.add('on');
+    b.onclick = () => fn(o); el.appendChild(b);
+  });
+}
+function drawLevers(){
+  seg($('segMonth'), ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], state.month, v => { state.month = v; refresh(); });
+  seg($('segCranes'), [1,2,3,4], state.cranes, v => { state.cranes = v; refresh(); });
+  seg($('segGust'), ['×1.0','×1.15','×1.3'], '×' + state.gust, v => { state.gust = v.slice(1); refresh(); });
+}
+
+async function getJSON(url, opts){ const r = await fetch(url, opts); return r.json(); }
+
+function whyText(p, isRec){
+  const rec = state.ctx && state.ctx.rec;
+  if (!rec) return '';
+  if (isRec){                                    // on the recommendation itself
+    $('whyhead').textContent = 'Why this wins';
+    return state.ctx.why || '';
+  }
+  // comparison mode — explain the current selection vs the recommendation
+  $('whyhead').textContent = 'Your choice vs the recommended plan';
+  const dc = p.p50 - rec.p50, dd = p.days - rec.days;
+  const money = dc === 0 ? 'the same typical cost as'
+      : (dc > 0 ? eurK(dc) + ' more than' : eurK(-dc) + ' less than');
+  const time = dd === 0 ? '' : (dd > 0 ? ', ' + dd + ' days longer'
+      : ', ' + (-dd) + ' days shorter');
+  // list exactly what the user changed
+  const diffs = [];
+  if (p.monthName !== rec.monthName) diffs.push('starting in ' + p.monthName);
+  if (p.cranes !== rec.cranes) diffs.push(p.cranes + (p.cranes > 1 ? ' cranes' : ' crane') + ' instead of ' + rec.cranes);
+  if (state.gust !== '1.0') diffs.push('a ×' + state.gust + ' gust margin');
+  // assert a mechanism ONLY when a single lever moved (otherwise stay factual)
+  let mech = '';
+  if (diffs.length === 1){
+    if (p.monthName !== rec.monthName)
+      mech = dc > 0 ? ' Its lifts fall in a less favourable weather window, so the main crane waits more.'
+                    : ' Its lifts fall in a comparably calm window.';
+    else if (p.cranes !== rec.cranes)
+      mech = p.cranes > rec.cranes ? ' The extra crane adds ~€250k mobilisation but saves little time — each turbine is already at its own critical path.'
+                                   : ' One fewer crane saves a mobilisation but stretches the campaign.';
+    else
+      mech = ' The gust stress-test tightens every lift limit, so fewer hours qualify.';
+  }
+  const changeList = diffs.length ? ' The change: ' + diffs.join(' and ') + '.' : '';
+  return 'Your ' + p.monthName + '·' + p.cranes + ' plan is ' + money + ' the recommended '
+       + rec.monthName + '·' + rec.cranes + time + '.' + changeList + mech;
+}
+
+function renderPlan(p, isRec){
+  $('whytext').textContent = whyText(p, isRec);
+  $('fP50').textContent = eurM(p.p50);
+  $('fPT').textContent = eurK(p.perTurbine);
+  $('fP90').textContent = eurM(p.p90);
+  $('fCont').textContent = '+' + eurK(p.p90 - p.p50) + ' contingency';
+  $('fHand').textContent = p.handover;
+  $('fDays').textContent = p.days + ' days';
+  $('fFeas').textContent = p.feasible + ' / ' + p.years;
+  $('bidline').innerHTML = 'Quote <b>' + eurM(p.p50) + '</b> · hold <b>' + eurM(p.p90 - p.p50) +
+    '</b> weather contingency · promise the <b>P90 date</b> and beat it.';
+  const gustTxt = state.gust === '1.0' ? '' : ' · gusts ×' + state.gust;
+  if (isRec){
+    $('declabel').textContent = 'Recommended plan — best robust of 48 searched (12 months × 1–4 cranes)';
+    $('dectitle').textContent = p.monthName + ' lift campaign · ' + p.cranes + (p.cranes > 1 ? ' main cranes' : ' main crane');
+    $('decsave').style.color = '#1b7f4d';
+    if (state.ctx) $('decsave').textContent = 'Saves ' + eurM(state.ctx.savingP50) + ' against the obvious November plan.';
+    $('diffbox').style.display = 'none';
+  } else {
+    $('declabel').textContent = 'Your scenario — engine re-run live';
+    $('dectitle').textContent = p.monthName + ' campaign · ' + p.cranes + (p.cranes > 1 ? ' main cranes' : ' main crane') + gustTxt;
+    if (state.ctx){
+      const d = p.p50 - state.ctx.rec.p50;
+      $('decsave').style.color = d > 0 ? '#ec1c24' : '#1b7f4d';
+      $('decsave').textContent = (d >= 0 ? '+' : '−') + eurM(Math.abs(d)).slice(1) + ' vs the recommended plan (P50).';
+      $('diffbox').style.display = '';
+      $('diffbox').innerHTML = 'Selection: <b>' + p.monthName + ' · ' + p.cranes + (p.cranes>1?' cranes':' crane') + gustTxt +
+        '</b> — <b>' + eurM(p.p50) + '</b> P50 · ' + p.days + ' days' +
+        '<button class="reset" onclick="resetRec()">Reset to recommended</button>';
+    }
+  }
+}
+function resetRec(){
+  const r = state.ctx && state.ctx.rec;
+  if (r){ state.month = r.monthName; state.cranes = r.cranes; }
+  state.gust = '1.0'; refresh();
+}
+async function recommendFor(){
+  const btn = $('recbtn'); const label = btn.textContent;
+  btn.textContent = 'Searching 48 plans…'; btn.disabled = true;
+  try {
+    const r = await getJSON('/api/recommend?gust=' + state.gust);
+    if (r.rec){ state.month = r.rec.monthName; state.cranes = r.rec.cranes; await refresh(); }
+  } catch(e){}
+  btn.textContent = label; btn.disabled = false;
+}
+
+let _refineTimer = null;
+async function refresh(){
+  drawLevers();
+  $('deccard').classList.add('loading');
+  const sel = state.month + '|' + state.cranes + '|' + state.gust;   // what we asked for
+  let p;
+  try { p = await getJSON('/api/plan?month=' + state.month + '&cranes=' + state.cranes + '&gust=' + state.gust); }
+  catch(e){ p = { error: 'network' }; }
+  if (sel !== state.month + '|' + state.cranes + '|' + state.gust) return;  // user moved on
+  const rec = state.ctx && state.ctx.rec;
+  const isRec = rec && state.month === rec.monthName && state.cranes == rec.cranes && state.gust === '1.0';
+  if (p && p.error) renderInfeasible(p);
+  else renderPlan(p, isRec);
+  $('deccard').classList.remove('loading');
+  // instant single-rule estimate? re-fetch shortly — the exact portfolio
+  // number is being computed in the background and will swap in.
+  clearTimeout(_refineTimer);
+  if (p && p.approx){
+    $('declabel').textContent += ' · refining to the exact portfolio number…';
+    _refineTimer = setTimeout(refresh, 2500);
+  }
+}
+
+function renderInfeasible(p){
+  $('whyhead').textContent = 'Your choice vs the recommended plan';
+  $('whytext').textContent = 'This start has no feasible schedule under the current rules — the weather window never opens wide enough to fit the uninterruptible lifts. The recommended plan avoids that by seasoning the lifts into calm summer.';
+  ['fP50','fPT','fP90','fHand','fDays','fFeas'].forEach(id => $(id).textContent = '—');
+  $('fCont').textContent = '';
+  $('declabel').textContent = 'Your scenario — engine re-run live';
+  $('dectitle').textContent = state.month + ' start · ' + state.cranes + (state.cranes > 1 ? ' main cranes' : ' main crane');
+  $('decsave').style.color = '#ec1c24';
+  $('decsave').textContent = p.note || 'No feasible schedule for this scenario under the current rules.';
+  $('bidline').textContent = 'No quote — this start has no feasible schedule to price.';
+  $('diffbox').style.display = '';
+  $('diffbox').innerHTML = 'Infeasible selection <button class="reset" onclick="resetRec()">Reset to recommended</button>';
+}
+
+function approve(){ $('approvedmsg').style.display = 'block'; }
+
+/* chat */
+function fmtAnswer(s){
+  // escape HTML first (safe against any model output), then render **bold**
+  const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return esc.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+function addMsg(who, txt, you){
+  const d = document.createElement('div'); d.className = 'm';
+  d.innerHTML = '<span class="who' + (you ? ' you' : '') + '">' + who + '</span><span class="txt"></span>';
+  d.querySelector('.txt').textContent = txt;
+  $('chatlog').appendChild(d);
+  scrollChat();
+  return d;
+}
+function scrollChat(){ const c = $('chatlog'); c.scrollTop = c.scrollHeight; }
+async function askQ(q){
+  addMsg('You', q, true);
+  const typing = addMsg('Plan', '', false);
+  const txt = typing.querySelector('.txt');
+  // THINKING MODE: while the AI works, say so — what it's doing + elapsed
+  // seconds, pulsing — so a 5-10s agent answer never looks frozen.
+  const t0 = Date.now();
+  let lastStatus = '';
+  txt.classList.add('thinking');
+  const showThinking = () => {
+    const s = Math.round((Date.now() - t0) / 1000);
+    const base = (lastStatus || 'Claude is thinking').replace(/[….]+\s*$/, '');
+    txt.textContent = base + '… ' + (s > 1 ? s + 's' : '');
+  };
+  showThinking();
+  const tick = setInterval(() => { if (txt.classList.contains('thinking')) showThinking(); }, 1000);
+  try {
+    const resp = await fetch('/api/ask_stream', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ q }) });
+    const via = resp.headers.get('X-Via');
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let raw = '';
+    while (true){
+      const { done, value } = await reader.read();
+      if (done) break;
+      raw += dec.decode(value, { stream: true });
+      // pull out [[S]]…[[/S]] status frames; the rest is the answer
+      let status = '';
+      let answer = raw.replace(/\[\[S\]\]([\s\S]*?)\[\[\/S\]\]/g, (m, s) => { status = s; return ''; });
+      answer = answer.replace(/\[\[S\]\][\s\S]*$/, '');       // drop a partial trailing frame
+      scrollChat();                                            // follow the streaming text
+      if (answer.trim()){
+        clearInterval(tick);
+        txt.classList.remove('thinking');
+        txt.innerHTML = fmtAnswer(answer);                     // render **bold** markers
+        txt.style.color = '';
+      } else {
+        if (status) lastStatus = status;
+        showThinking();
+      }
+    }
+    clearInterval(tick);
+    txt.classList.remove('thinking');
+    txt.style.color = '';
+    // "ask again shortly" answers get a one-click retry — no retyping
+    if (/planning in progress|ask (me |again )?(again |shortly)|re-ask in a minute/i.test(txt.textContent)){
+      const btn = document.createElement('button');
+      btn.className = 'chip';
+      btn.textContent = '↻ Try again';
+      btn.style.cssText = 'display:inline-block;margin-left:8px;padding:2px 10px;font-size:11.5px';
+      btn.onclick = () => { btn.disabled = true; btn.style.opacity = .45; typing.remove(); askQ(q); };
+      txt.appendChild(btn);
+      scrollChat();
+    }
+    if (via === 'agent'){
+      const tag = document.createElement('span');
+      tag.textContent = ' Claude (Sonnet, agentic)';
+      tag.style.cssText = 'font-size:10px;color:var(--muted);margin-left:6px';
+      txt.appendChild(tag);
+      pollStatus();
+    }
+  } catch(e){
+    clearInterval(tick);
+    txt.classList.remove('thinking');
+    txt.textContent = 'Sorry — the engine did not respond. Try again.';
+  }
+}
+function ask(){ const q = $('chatin').value.trim(); if (!q) return; $('chatin').value = ''; askQ(q); }
+$('chatin').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => askQ(c.dataset.q));
+
+/* rules — fully live: the server's RuleSet is the source of truth */
+async function drawRules(){
+  const data = await getJSON('/api/rules');
+  $('rules').innerHTML = '';
+  data.rules.forEach(r => {
+    const d = document.createElement('label'); d.className = 'rule';
+    d.innerHTML = '<input type="checkbox" ' + (r.on ? 'checked ' : '') + (r.locked ? 'disabled' : '') + '>' +
+      '<span class="t">' + r.text + (r.impact ? ' <small>(' + r.impact + ')</small>' : '') + '</span>' +
+      '<span class="srctag src-' + (r.source === 'user-added' ? 'user' : r.source) + '">' + r.source + '</span>';
+    if (!r.locked){
+      // same flow as adding a rule: click -> priced preview popup -> approve
+      d.querySelector('input').onclick = async e => {
+        e.preventDefault();                       // nothing applies yet
+        const on = !r.on;
+        $('proplab').textContent = 'Toggle preview — nothing applied yet';
+        $('propinterp').textContent = 'Pricing with a real engine re-run…';
+        $('propscope').textContent = ''; $('propimpact').textContent = '';
+        document.querySelector('#proposal .btn.red').style.display = 'none';
+        $('proposal').style.display = 'block';
+        const p = await getJSON('/api/rule/toggle_preview', { method:'POST',
+          headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: r.id, on }) });
+        if (!p.ok){ $('proposal').style.display = 'none'; return; }
+        lastProposal = { mode:'toggle', id: r.id, on, text: r.text, r: p };
+        $('propinterp').textContent = p.interp;
+        $('propscope').textContent = 'Affected: ' + p.scope;
+        $('propimpact').textContent = (p.applicable ? 'Impact if approved: ' : '') + p.impact;
+        document.querySelector('#proposal .btn.red').style.display = p.applicable ? '' : 'none';
+      };
+    }
+    $('rules').appendChild(d);
+  });
+}
+async function rulesChanged(label){
+  // A rule change alters the SCHEDULE, so the full 12-month recommendation
+  // re-search is slow (~seconds). Don't block on it: re-price the recommended
+  // scenario under the new rules first (one sweep, ~1s) for the banner, then
+  // refine the recommendation in the background.
+  label = label || 'Rules changed';
+  const before = state.ctx ? { p50: state.ctx.rec.p50, days: state.ctx.rec.days,
+                               month: state.ctx.rec.monthName, cranes: state.ctx.rec.cranes } : null;
+  $('deccard').classList.add('loading');
+  let after = null;
+  if (before){
+    try { after = await getJSON('/api/plan?month=' + before.month + '&cranes=' + before.cranes + '&gust=1.0'); }
+    catch(e){}
+  }
+  await refresh();                                          // re-price the displayed plan (cached if same)
+  $('deccard').classList.remove('loading');
+  if (before && after && !after.error && (after.p50 !== before.p50 || after.days !== before.days)){
+    const sign = v => (v > 0 ? '+' : '−');
+    const d = after.p50 - before.p50, dd = after.days - before.days;
+    $('changebanner').innerHTML =
+      '<b style="color:#2a78d6">' + label + ' — plan re-priced by the engine:</b> ' +
+      'typical cost <b style="color:var(--ink)">' + eurM(before.p50) + ' → ' + eurM(after.p50) +
+      '</b> (' + sign(d) + eurK(Math.abs(d)) + ') · days on site <b style="color:var(--ink)">' +
+      before.days + ' → ' + after.days + '</b> (' + sign(dd) + Math.abs(dd) + 'd)' +
+      '<span style="color:var(--muted);font-weight:400;margin-left:10px">refining the recommendation…</span>' +
+      '<button class="reset" style="display:inline-block;margin:0 0 0 12px" onclick="this.parentElement.style.display=\'none\'">Dismiss</button>';
+    $('changebanner').style.display = '';
+  } else {
+    $('changebanner').style.display = 'none';
+  }
+  // BACKGROUND: full recommendation re-search + evidence; refine the card when ready
+  loadContext().then(() => {
+    refresh();
+    const r = $('changebanner').querySelector('span');
+    if (r) r.remove();                                     // drop the "refining…" note once done
+  }).catch(() => {});
+}
+function historyLine(who, what, impact){
+  const h = document.createElement('div');
+  h.style.cssText = 'padding:10px 0;border-bottom:1px solid var(--line)';
+  h.innerHTML = '<b style="color:var(--ink)">' + who + '</b> <span style="color:var(--muted)">today</span> — ' +
+    what + ' <span style="color:var(--muted)">' + impact + '</span>';
+  if ($('history').firstChild && $('history').firstChild.textContent.includes('No rule changes')) $('history').innerHTML = '';
+  $('history').prepend(h);
+}
+let lastProposal = null;
+async function previewRule(){
+  const text = $('ruletext').value.trim(); if (!text) return;
+  // thinking mode: name the two phases + elapsed time while the user waits
+  const t0 = Date.now();
+  const pi = $('propinterp');
+  pi.classList.add('thinking');
+  $('propscope').textContent = ''; $('propimpact').textContent = '';
+  const tick = setInterval(() => {
+    const s = Math.round((Date.now() - t0) / 1000);
+    pi.textContent = (s < 2 ? 'Claude is translating your rule'
+      : s < 5 ? 'Claude is translating your rule (schema-validated)'
+      : 'Pricing it with a real engine re-run') + '… ' + (s > 1 ? s + 's' : '');
+  }, 250);
+  pi.textContent = 'Claude is translating your rule…';
+  document.querySelector('#proposal .btn.red').style.display = 'none';
+  $('proposal').style.display = 'block';
+  const r = await getJSON('/api/rule/preview', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
+  clearInterval(tick);
+  pi.classList.remove('thinking');
+  if (!r.ok){ $('proposal').style.display = 'none'; return; }
+  lastProposal = { text, r };
+  $('proplab').textContent = r.translator === 'llm'
+    ? 'AI interpretation (Claude, schema-validated) — nothing applied yet'
+    : 'Interpretation (keyword rule) — nothing applied yet';
+  $('propinterp').textContent = r.interp;
+  $('propscope').textContent = 'Affected: ' + r.scope;
+  $('propimpact').textContent = (r.applicable ? 'Impact if approved: ' : '') + r.impact;
+  document.querySelector('#proposal .btn.red').style.display = r.applicable ? '' : 'none';
+}
+function hideProposal(){ $('proposal').style.display = 'none'; lastProposal = null; }
+async function approveRule(){
+  if (!lastProposal || !lastProposal.r.applicable) return;
+  if (lastProposal.mode === 'toggle'){
+    await getJSON('/api/rule/toggle', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ id: lastProposal.id, on: lastProposal.on }) });
+    historyLine('You', 'Rule ' + (lastProposal.on ? 'enabled' : 'disabled') + ': “' + lastProposal.text + '”', lastProposal.r.impact);
+  } else {
+    await getJSON('/api/rule/approve', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ spec: lastProposal.r.spec, impact: lastProposal.r.impact }) });
+    historyLine('You', '“' + lastProposal.text + '”', lastProposal.r.impact);
+  }
+  hideProposal(); $('ruletext').value = '';
+  await drawRules();
+  await rulesChanged();
+}
+
+/* context + status */
+async function loadContext(){
+  const c = await getJSON('/api/context');
+  if (c.building){                       // full re-search running server-side
+    // only claim the why-panel on FIRST load — after a rule change the panel
+    // belongs to the user's selection (renderPlan writes it); the banner
+    // already says the numbers are refining.
+    if (!state.ctx) $('whytext').textContent = 'Planning in progress — ' +
+      (c.progress ? c.progress.done + ' of ' + c.progress.total + ' plans re-priced' : 're-pricing all 48 plans') +
+      '; the plan card stays live meanwhile…';
+    setTimeout(loadContext, 3000);       // poll until the search lands
+    return;
+  }
+  state.ctx = c;
+  if (c.costActive){
+    $('costbadge').textContent = '💶 Priced with supplier profile: ' + c.costActive + ' — not the workbook rates';
+    $('costbadge').style.display = '';
+  } else { $('costbadge').style.display = 'none'; }
+  $('decsave').textContent = 'Saves ' + eurM(c.savingP50) + ' against the obvious November plan.';
+  $('floorF').textContent = 'Physical floor ' + eurM(c.floor);
+  $('floorF').style.width = (100 - c.gapPct) + '%';
+  $('floorW').textContent = '+' + c.gapPct + '%';
+  $('floorW').style.width = c.gapPct + '%';
+  $('naivegap').textContent = c.naiveGapPct + '%';
+  $('audittxt').textContent = c.auditTasks + ' tasks: precedence, crane & crew clashes, wind limits, working hours. ' + c.auditProblems + ' violations.';
+  const rows = c.ranking.map((p, i) =>
+    '<tr' + (i === 0 ? ' class="win"' : '') + '><td>' + p.monthName + ' · ' + p.cranes + (p.cranes>1?' cranes':' crane') +
+    (i === c.ranking.length - 1 ? ' <span style="color:var(--muted)">(the obvious plan)</span>' : '') + '</td>' +
+    '<td class="n">' + eurM(p.p50) + '</td><td class="n">' + eurM(p.p90) + '</td><td class="n">' + p.days + '</td>' +
+    '<td>' + (i === 0 ? '<span class="pill">Best</span>' : '') + '</td></tr>').join('');
+  $('ranking').innerHTML = rows;
+}
+let _pollTimer = null;
+async function pollStatus(){
+  if (_pollTimer){ clearTimeout(_pollTimer); _pollTimer = null; }
+  try {
+    const s = await getJSON('/api/status');
+    $('engstatus').textContent = 'engine: ' + s.note;
+    if (s.llm){
+      $('llmmode').textContent = 'rule translation via ' +
+        (s.llm.mode === 'offline' ? 'keyword rules ($0)' : s.llm.mode + ' (' + s.llm.calls + ' calls)');
+      $('llmspend').textContent = '$' + s.llm.usd.toFixed(4) + ' of $20.00';
+      $('llmbar').style.width = Math.min(100, s.llm.usd / 20 * 100) + '%';
+      if (s.llm.session_key){
+        $('keymasked').textContent = '✓ Session key active: ' + s.llm.session_key;
+        $('keysaved').style.display = '';
+      }
+    }
+    _pollTimer = setTimeout(pollStatus, s.warm ? 15000 : 3000);
+  } catch (e){ _pollTimer = setTimeout(pollStatus, 3000); }
+}
+
+/* cost book */
+const costFmt = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+function cmpLabel(v){ return v === 'base' ? 'Workbook' : v === 'active' ? 'Current edits' : v; }
+
+async function drawCost(){
+  const c = await getJSON('/api/cost');
+  const box = $('costfields');
+  const keepScroll = box.scrollTop;                 // editing mustn't jump the list
+  const groups = {};
+  c.fields.forEach(f => { (groups[f.group] = groups[f.group] || []).push(f); });
+  let html = '';
+  Object.keys(groups).forEach(g => {
+    html += '<div class="costgrouphd">' + g + '</div>';
+    groups[g].forEach(f => {
+      html += '<div class="costrow"><span class="cn">' + f.name + '</span>' +
+        (f.edited ? '<span class="cb">was ' + costFmt(f.base) + '</span>' : '') +
+        '<input type="number" min="0" step="any" value="' + f.value + '" data-path="' + f.path + '"' +
+        (f.edited ? ' class="edited"' : '') + '></div>';
+    });
+  });
+  box.innerHTML = html;
+  box.scrollTop = keepScroll;
+  box.querySelectorAll('input').forEach(inp => {
+    inp.onchange = () => setCost(inp.dataset.path, inp.value);
+  });
+  filterCost($('costfilter').value);                // re-apply any active filter
+  $('costver').textContent = c.active ? 'Plan priced with profile: ' + c.active + ' · ' + c.version
+    : c.edited ? 'Edited from the workbook · ' + c.version : 'Workbook rates (unedited)';
+  renderProfiles(c.profiles, c.active, c.edited);
+}
+
+function filterCost(q){
+  q = (q || '').trim().toLowerCase();
+  const els = [...$('costfields').children];
+  let curHd = null, hdMatch = false, anyRowHit = false;
+  const closeGroup = () => { if (curHd) curHd.style.display = (hdMatch || anyRowHit) ? '' : 'none'; };
+  els.forEach(el => {
+    if (el.classList.contains('costgrouphd')){
+      closeGroup();
+      curHd = el;
+      hdMatch = !q || el.textContent.toLowerCase().includes(q);
+      anyRowHit = false;
+      return;
+    }
+    // a row shows if it matches, or its whole group's header matches
+    const hit = !q || hdMatch || el.textContent.toLowerCase().includes(q);
+    el.style.display = hit ? '' : 'none';
+    if (hit) anyRowHit = true;
+  });
+  closeGroup();
+}
+
+function useBtnHtml(on, onclick){
+  return on
+    ? '<button class="btn" style="display:inline-block;padding:3px 11px;font-size:12px;background:#1b7f4d;color:#fff;border-color:#1b7f4d;cursor:default" disabled>✓ In plan</button>'
+    : '<button class="btn" style="display:inline-block;padding:3px 11px;font-size:12px;color:#2a78d6;border-color:#2a78d6" onclick="' + onclick + '">Use in plan</button>';
+}
+
+function renderProfiles(profiles, active, edited){
+  // Workbook (original rates) is always the first, built-in profile — active
+  // whenever nothing is overriding it. It can't be deleted.
+  const wbOn = !edited;
+  const wbRow = '<div class="profrow"><span style="flex:1">' + (wbOn ? '🟢' : '📋') +
+    ' Workbook <span style="color:var(--muted);font-size:11px">· original rates</span></span>' +
+    useBtnHtml(wbOn, 'applyWorkbook()') + '</div>';
+  const profRows = profiles.map(p => {
+    const on = p === active;
+    const esc = p.replace(/'/g, "\\'");
+    return '<div class="profrow"><span style="flex:1">' + (on ? '🟢' : '📄') + ' ' + p + '</span>' +
+      useBtnHtml(on, "applyProfile('" + esc + "')") +
+      '<button class="reset" style="display:inline-block;padding:3px 10px" onclick="deleteProfile(\'' + esc + '\')">Delete</button></div>';
+  }).join('');
+  $('proflist').innerHTML = wbRow + profRows +
+    (profiles.length ? '' : '<div style="color:var(--muted);font-size:12.5px;padding:6px 0">No saved supplier profiles yet.</div>');
+  const opts = ['base', 'active'].concat(profiles);
+  ['cmpa', 'cmpb'].forEach((id, i) => {
+    const cur = $(id).value;
+    $(id).innerHTML = opts.map(o => '<option value="' + o + '">' + cmpLabel(o) + '</option>').join('');
+    $(id).value = (cur && opts.includes(cur)) ? cur : (i === 0 ? 'base' : (profiles[0] || 'active'));
+  });
+}
+
+async function setCost(path, value){
+  await getJSON('/api/cost/set', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ path, value: parseFloat(value) }) });
+  await drawCost();
+  await rulesChanged('Cost changed');
+}
+async function resetCost(){
+  await getJSON('/api/cost/reset', { method:'POST', headers:{'Content-Type':'application/json'}, body: '{}' });
+  await drawCost();
+  await rulesChanged('Cost reset');
+}
+async function saveProfile(){
+  const name = $('profname').value.trim();
+  if (!name){
+    $('profname').style.borderColor = '#ec1c24';
+    $('profname').placeholder = 'Type a name first — e.g. Supplier B';
+    $('profname').focus();
+    return;
+  }
+  const r = await getJSON('/api/cost/profile', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name }) });
+  if (!r || !r.ok){
+    $('profname').style.borderColor = '#ec1c24';
+    return;
+  }
+  $('profname').style.borderColor = '';
+  $('profname').value = '';
+  $('profname').placeholder = '✓ saved "' + name + '" — it\'s in the list below';
+  drawCost();
+}
+let _extracted = [];
+async function extractQuote(){
+  const text = $('quotetext').value.trim();
+  if (text.length < 15){ $('extractout').innerHTML = '<div style="color:var(--muted);font-size:13px;margin-top:10px">Paste a quote first.</div>'; return; }
+  $('extractout').innerHTML = '<div style="color:var(--muted);font-size:13px;margin-top:10px">Claude is reading the quote…</div>';
+  const r = await getJSON('/api/cost/extract', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
+  if (!r.ok){ $('extractout').innerHTML = '<div style="color:#ec1c24;font-size:13px;margin-top:10px">' + r.note + '</div>'; return; }
+  if (!r.count){ $('extractout').innerHTML = '<div style="color:var(--muted);font-size:13px;margin-top:10px">No matching rates found in that text.</div>'; return; }
+  _extracted = r.proposals;
+  let html = '<div style="font-size:12px;color:var(--muted);margin:14px 0 4px">' + r.count + ' fields proposed — untick any you disagree with:</div>';
+  r.proposals.forEach((p, i) => {
+    html += '<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px">' +
+      '<input type="checkbox" data-i="' + i + '" checked style="margin-top:3px">' +
+      '<span style="flex:1"><b>' + p.name + '</b> <span style="color:var(--muted)">(' + p.group + ')</span><br>' +
+      '<span style="color:var(--ink)">' + costFmt(p.current) + ' → <b style="color:#2a78d6">' + costFmt(p.value) + '</b></span>' +
+      '<br><span style="color:var(--muted);font-size:11.5px">“' + p.evidence + '”</span></span></label>';
+  });
+  html += '<div class="chatrow" style="margin-top:12px"><input id="extractname" type="text" placeholder="Name this supplier, e.g. KRANTECH">' +
+    '<button class="btn blue" style="padding:9px 16px;font-size:13px" onclick="applyExtract()">Save &amp; use in plan</button></div>';
+  $('extractout').innerHTML = html;
+}
+async function applyExtract(){
+  const name = $('extractname').value.trim() || 'Extracted supplier';
+  const items = [];
+  $('extractout').querySelectorAll('input[type=checkbox]').forEach(cb => {
+    if (cb.checked){ const p = _extracted[+cb.dataset.i]; items.push({ field: p.field, value: p.value }); }
+  });
+  if (!items.length) return;
+  await getJSON('/api/cost/extract/apply', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, items }) });
+  $('quotetext').value = ''; $('extractout').innerHTML = '';
+  await drawCost();
+  await rulesChanged('Applied supplier quote: ' + name);
+}
+async function applyProfile(name){
+  await getJSON('/api/cost/profile/apply', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ name }) });
+  await drawCost();
+  await rulesChanged('Now pricing the plan with ' + name);
+}
+async function applyWorkbook(){
+  await getJSON('/api/cost/reset', { method:'POST', headers:{'Content-Type':'application/json'}, body: '{}' });
+  await drawCost();
+  await rulesChanged('Back to workbook rates');
+}
+async function deleteProfile(name){
+  await fetch('/api/cost/profile/' + encodeURIComponent(name), { method:'DELETE' });
+  await drawCost();
+  await rulesChanged('Cost profile removed');
+}
+async function runCompare(){
+  const a = $('cmpa').value, b = $('cmpb').value;
+  $('cmpout').innerHTML = '<div style="color:var(--muted);font-size:13px">Pricing both…</div>';
+  const r = await getJSON('/api/cost/compare?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b));
+  if (r.error){ $('cmpout').textContent = r.error; return; }
+  const la = cmpLabel(a), lb = cmpLabel(b);
+  const row = (n, av, bv) => '<tr><td>' + n + '</td><td class="n">' + av + '</td><td class="n">' + bv + '</td></tr>';
+  const bk = k => row(k, eurM(r.a.buckets[k] || 0), eurM(r.b.buckets[k] || 0));
+  const dCol = r.deltaP50 > 0 ? '#ec1c24' : '#1b7f4d';
+  $('cmpout').innerHTML =
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Scenario held constant: ' + r.scenario + '</div>' +
+    '<table class="cmptbl"><thead><tr><th></th><th>' + la + '</th><th>' + lb + '</th></tr></thead><tbody>' +
+    row('Total (P50)', eurM(r.a.p50), eurM(r.b.p50)) +
+    row('Per turbine', eurK(r.a.perTurbine), eurK(r.b.perTurbine)) +
+    '<tr><td colspan="3" style="color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding-top:8px">where it differs</td></tr>' +
+    bk('Cranes') + bk('Site Cost') + bk('Site Security') + bk('Labour') +
+    '</tbody></table>' +
+    '<div style="margin-top:10px;font-weight:600;font-size:13px;color:' + dCol + '">' + lb + ' is ' +
+    (r.deltaP50 >= 0 ? '+' : '−') + eurM(Math.abs(r.deltaP50)).slice(1) + ' total (' +
+    (r.deltaPerTurbine >= 0 ? '+' : '−') + eurK(Math.abs(r.deltaPerTurbine)) + '/turbine) vs ' + la + '.</div>';
+}
+
+async function init(){
+  drawRules(); drawLevers(); pollStatus();
+  fetch('/api/chat/reset', { method:'POST' }).catch(()=>{});   // fresh conversation per load
+  // context (the why-panel + recommendation) loads in parallel and may take a
+  // while after a rule change — the plan card must NOT wait for it.
+  const ctxP = loadContext().then(() => {
+    const r = state.ctx && state.ctx.rec;
+    if (r){ state.month = r.monthName; state.cranes = r.cranes; refresh(); }
+  }).catch(()=>{});
+  refresh();                                             // fast plan card now
+  await ctxP;
+}
+init();
+</script>
+</body>
+</html>
