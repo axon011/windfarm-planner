@@ -43,12 +43,20 @@ These are the current verified outputs, computed from the synthetic dataset in
 `data/`. The engine is correct only if it reproduces them (±rounding); they are the
 test suite's assertions.
 
-- Worked example: latest legal start for a 5 h ≤9 m/s lift = **15:00**.
+- Worked example: latest legal start for a 5 h ≤9 m/s lift = **15:00**; startable
+  fraction on the bundled series ≈ **13.3%** of hours.
 - Naive (15 Nov start, 1 main crane): **P50 €5.59M · P90 €6.04M · P50 span 189 days**, feasible **19/19** weather-years.
-- Seasoned (15 Jul start, 2 main cranes): **P50 €3.77M · P90 €4.20M · P50 span 72 days**, feasible **19/19**.
-- Single-year deterministic (2020 weather): Nov / 1 crane = **€6.32M · 191 d**; Jul / 2 cranes = **€3.36M · 56 d**.
+- Recommended, best robust of all 48 searched (15 Jun start, 2 main cranes):
+  **P50 €3.56M · P90 €4.08M · P50 span 64 days**, feasible **19/19** — a **€2.02M**
+  saving on the naive plan.
+- Runner-up shape check: May·2 = €3.72M / 78 d; Jun·3 = €3.64M / 50 d (faster,
+  dearer — cheapest and fastest are different plans); Jul·2 = €3.77M / 72 d.
+- Optimality floor (weather removed): **€2.90M**. Recommended plan sits **+19%**;
+  the naive plan **+44%**.
+- Single-year deterministic (2020 weather): Nov / 1 crane = **€6.32M · 191 d**.
 - A summer start is cheaper and shorter than a November start, at every crane count.
-- Every scheduled plan passes `audit()` with zero violations.
+- Every scheduled plan passes `audit()` with zero violations (286 tasks on the
+  recommended plan).
 
 ## 4. Architecture — a one-way pipeline with three seams
 
