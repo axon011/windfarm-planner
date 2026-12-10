@@ -10,7 +10,7 @@ Components (Cost sheet; every euro traces to a workbook cell):
   * Crew mob     — crews are unlimited and deployed per task;
                    mobilisation is charged at PEAK CONCURRENT DEPLOYMENT per
                    role (sweep-line over the schedule): peak simultaneous
-                   workers x rate x 8 h/day x 2 days each way x 2.
+                   workers x rate x 12 h/day (see CostBook.hours_per_labour_day) x 2 days each way x 2.
 """
 from __future__ import annotations
 

@@ -49,10 +49,13 @@ test suite's assertions.
 - Recommended, best robust of all 48 searched (15 Jun start, 2 main cranes):
   **P50 €3.56M · P90 €4.08M · P50 span 64 days**, feasible **19/19** — a **€2.02M**
   saving on the naive plan.
+- Hindsight caveat: the plan is chosen and scored on the same 19 weather-years (in-sample).
 - Runner-up shape check: May·2 = €3.72M / 78 d; Jun·3 = €3.64M / 50 d (faster,
   dearer — cheapest and fastest are different plans); Jul·2 = €3.77M / 72 d.
-- Optimality floor (weather removed): **€2.90M**. Recommended plan sits **+19%**;
-  the naive plan **+44%**.
+- Optimality floor (the same heuristic under constant calm wind, not an exact bound): **€2.90M**.
+  The recommended plan's P50 is 18.6% above the floor as a share of its own cost
+  ((P50 − floor) / P50), i.e. 23% more than the floor; the naive plan is 44% of its cost above
+  its own floor (€3.14M).
 - Single-year deterministic (2020 weather): Nov / 1 crane = **€6.32M · 191 d**.
 - A summer start is cheaper and shorter than a November start, at every crane count.
 - Every scheduled plan passes `audit()` with zero violations (286 tasks on the
@@ -79,7 +82,7 @@ test suite's assertions.
                                         ▼
                         ┌───────────────┴───────────────┐
                         ▼                                ▼
-              planner/explain.py (why-traces)      ScenarioSummary ◄═ SEAM 3 (data-safety)
+              planner/explain.py (why-traces)      SweepResult.summary() ◄═ SEAM 3 (data-safety)
                         ▼                                ▼
                         └──────────► planner/llm.py (LLM narration, metered) ◄─ aggregates only
                                         ▼
@@ -93,16 +96,16 @@ aggregate summary.
 ### The three seams (where flexibility lives)
 1. **Weather seam — `WindField`.** The scheduler asks it one question: *"is hour i
    feasible for this activity?"* It doesn't know or care whether the answer comes
-   from the 20-year record (today) or a live forecast / GraphCast-class model
+   from the 19-year synthetic record (today) or a live forecast / GraphCast-class model
    (production). Swapping weather source = swapping this object. No scheduler change.
 2. **Resource seam — string keys.** Cranes and crews are both just single-server
    queues addressed by a key (`Main Crane#u0`, `Installation Worker#Main Crane#u0`).
    Adding a crane, splitting a crew, or pooling crews is a change in *how keys are
    minted*, nothing else. This is what makes the crane-count and crew-model levers
    one-liners.
-3. **Data-safety seam — `ScenarioSummary`.** A ~150-token aggregate is the *only*
-   thing that crosses from the engine to the LLM. The cost model and the 175k wind
-   rows never do. Security is an architectural boundary, not a library.
+3. **Data-safety seam — the aggregate summary.** A small aggregate (`SweepResult.summary()`) is what the chat narration is built on;
+   the wind rows never cross. Two paths send more: rule translation sends the typed sentence,
+   and `llm.extract_costs` sends a pasted quote plus the current € value of each cost field. Security is an architectural boundary, not a library.
 
 ## 5. Component contracts
 
@@ -113,8 +116,8 @@ aggregate summary.
 | `planner/weather.py` | Feasibility predicate | `WindField`, from_i, activity → (start,end)\|None | vectorised sliding-window masks; A/B/D; holidays; **validated vs worked example** |
 | `planner/scheduler.py` | Place all ~290 tasks | policy → `[Scheduled]`; `audit()` | **multi-rule** resource-pipelined (6 tie-break rules, keep cheapest — measurably better than plain greedy, deterministic); per-unit keys; unlimited crews; audit is a *separate proof* |
 | `planner/cost.py` | Price a schedule | `[Scheduled]` → total + per-turbine + buckets | every € → workbook cell; **top driver data-driven** |
-| `planner/risk.py` | Weather distribution | policy → P50/P90 + `ScenarioSummary` | 19-year sweep; **runway guard classifies failures** |
-| `planner/optimize.py` | Decide + certify | (gust, crew) → recommendation; floor/gap | grid × robust score `P50+λ(P90−P50)`; **perfect-weather floor** |
+| `planner/risk.py` | Weather distribution | policy → P50/P90 + `summary()` dict | 19-year sweep; **runway guard classifies failures** |
+| `planner/optimize.py` | Decide + certify | months, crane counts → recommendation; floor/gap | grid × robust score `P50+λ(P90−P50)`; **perfect-weather floor** (same heuristic, constant wind) |
 | `planner/explain.py` | Causal why-traces | schedule, target → chain | DAG walk; weather vs resource attribution |
 | `planner/llm.py` | LLM at the edge | question, summary → text | **route before call; aggregates-only; ledger; never raises** |
 | `demo/server.py` | Two-tab UI | — | decider tab + auditor tab; levers; theme |
@@ -137,13 +140,13 @@ aggregate summary.
   (keep the cheapest) recovers 83–96% of any search's gain in ~100ms, deterministically.
   Plain greedy for the broad optimiser search; multi-rule to refine the winning plan.
 - **LLM boundary.** Cheap model (Haiku-class), keyword routing, cache-by-hash,
-  ledgered spend, graceful offline fallback; only `ScenarioSummary` crosses.
+  ledgered spend, graceful offline fallback; aggregates cross, plus the text paths listed in §4 seam 3.
 
 ## 7. Non-functional budgets
 
 - **Performance:** one schedule < 1 s; a 19-year sweep a few seconds (vectorised
-  masks + lru_cache). The 24-plan optimiser search in ~10 s.
-- **AI cost:** ~$0.001/call, cached, with a live meter — the narration layer is
+  masks + lru_cache). The 48-plan search (12 months × 1–4 cranes) takes about 2 minutes cold.
+- **AI cost:** ~$0.001/call for rule translation (Haiku), cached, with a live meter — the narration layer is
   rounding error against the engine, and it stays that way by design.
 - **Data-safety:** aggregates-only across the LLM boundary.
 - **Deployability (design-only):** containerise → a managed container service;

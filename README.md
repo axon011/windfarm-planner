@@ -1,6 +1,6 @@
 # Wind-Farm Installation Planner
 
-**Scheduling the construction of a 12-turbine wind farm for lowest cost, against 20 years of hourly wind.**
+**Scheduling the construction of a 12-turbine wind farm for lowest cost, against 19 usable years of synthetic hourly wind.**
 
 You cannot lift a 90-metre tower section in a gale. Every crane lift has a wind
 limit, cannot be paused once started, and mostly has to happen inside working
@@ -8,10 +8,12 @@ hours. Those three rules interact, and their interaction — not the optimisatio
 is what makes this hard.
 
 The tool searches all 48 candidate campaigns (12 start months × 1–4 main cranes),
-prices each one against every historical weather-year, and recommends the plan
-that survives a bad year best. On the bundled dataset it finds **€3.56M / 64 days
+prices each one against every weather-year in the series, and recommends the plan
+that survives a bad year best. On the bundled synthetic dataset it finds **€3.56M / 64 days
 against the obvious plan's €5.59M / 189 days — a €2.02M saving, found by deciding
-*when* to build rather than by working faster.**
+*when* to build rather than by working faster.** The weather is synthetic and the
+plan is chosen and scored on the same 19 years, so these are in-sample numbers
+(see [Limits of the result](#limits-of-the-result)).
 
 ![The recommended plan](docs/img/plan.jpg)
 
@@ -28,7 +30,7 @@ Every task in the build is gated by up to three things at once:
 |---|---|---|
 | 1 | **Working hours** | most activities run Mon–Sat 08:00–20:00 only |
 | 2 | **Uninterruptible** | a crane lift cannot pause — it needs one *unbroken* block |
-| 3 | **Wind** | each activity has a gust ceiling (blades ≤ 8 m/s, upper lifts ≤ 9) |
+| 3 | **Wind** | each activity has a wind ceiling (blades ≤ 8 m/s, upper lifts ≤ 9), checked against the hourly mean wind speed, not against gusts |
 
 Alone, each is trivial. Together they make feasibility scarce and combinatorial.
 The worked example is the whole problem in one line: a **5-hour lift under a 9 m/s
@@ -43,8 +45,17 @@ and why the optimiser is deliberately modest.
 
 ## The result
 
-Every plan is replayed across each of the 19 usable weather-years, so the output
-is a distribution, never a point estimate.
+Every plan is replayed across each of the 19 usable weather-years (2007 to 2025 of
+the synthetic series; the two partial years at either end are dropped), so the
+output is a distribution over 19 samples, never a point estimate.
+
+The 48-plan search (12 start months × 1–4 cranes) is run by the demo server
+(`demo/server.py`, `_search`). From the command line, the same table comes from
+`recommend(months=range(1, 13))` in `planner/optimize.py` (about 2 minutes on one
+laptop). `python -m planner.optimize` searches only 16 plans (months 3, 5, 7, 11)
+and does not include June, and `recommend()` with its defaults covers months 3 to
+11 (36 plans). No results file is committed, so the table is regenerated, not
+checked in.
 
 | Plan | P50 | P90 | Days | Completed |
 |---|---|---|---|---|
@@ -59,9 +70,10 @@ Three things worth pulling out of that table:
 **Cheapest and fastest are different plans.** A third crane finishes 14 days
 sooner and costs €80k more. The tool says so rather than hiding it — you pick.
 
-**The winner is chosen on a bad year, not an average one.** June·2 and May·2 are
-near-identical at P50, but June holds a tighter P90. Ranking on typical cost alone
-would pick the plan that hurts more when the weather turns.
+**The winner is chosen on a robust score, P50 + 0.5 × (P90 − P50).** June·2 and
+May·2 have the same P90 (€4.08M in the table; May is lower by about €100). June wins
+because its P50 is €154k lower and it finishes 14 days sooner, not because it holds a
+tighter bad-year tail.
 
 **Why a second crane pays for itself.** It costs €220k to mobilise plus €14k/day,
 and it still wins — because the dominant cost is not the crane, it is the *site*
@@ -69,13 +81,33 @@ standing idle at €8.5k/day. Compressing 189 days to 64 saves more than the cra
 
 ### How close to optimal?
 
-A relaxation that removes weather entirely gives a hard lower bound of **€2.90M**.
-The recommended plan sits **19%** above it; the naive November plan sits 44% above.
-Most of the remaining gap is the bound's own generosity — it assumes impossibly
-perfect weather-packing — so it is an honest ceiling on how much is left, not
-proven waste.
+The "lower bound" is the same list-scheduling heuristic run under constant calm
+wind (5 m/s, below every lift limit), with working hours still applied
+(`perfect_weather_cost` in `planner/optimize.py`). It is not an exact solver's
+bound: a better scheduler could in principle beat it.
+
+For the recommended plan it is €2.90M against a P50 of €3.56M. By the formula in
+`optimality_gap`, (P50 − floor) / P50, that is **18.6%** of the plan's cost; the plan
+costs **23% more** than the floor (3.56 / 2.90). The naive November plan has its own
+floor (€3.14M): it is 44% of its cost above it, or 78% more. Part of the gap is the
+floor's generosity (no weather waiting at all), but the number is a heuristic
+reference point, not proof of how much is left.
 
 ![Verification and the full search](docs/img/verification.jpg)
+
+### Limits of the result
+
+- **Synthetic wind.** `data/WindData.csv` comes from `data/make_wind_data.py` (a
+  Weibull/AR(1) model), not from measurements. It has 20 years of hourly rows from
+  2006-05-01, of which 19 calendar years are complete enough to use.
+- **In-sample, with hindsight.** The recommended plan is picked on the same 19 weather
+  years it is then scored on. Nothing is held out, and each year is scheduled with
+  perfect knowledge of that year's wind. A real out-of-sample test would choose the
+  plan on some years and report on others; that is not done here.
+- **The objective ignores the cost of waiting** and the site access date is parsed but
+  not enforced; both affect the headline saving.
+- **Synthetic costs.** The cost book is also generated (`data/make_execution_data.py`),
+  and the engine is not validated against a real invoice.
 
 ---
 
@@ -96,8 +128,13 @@ re-proves the result from scratch afterwards.
   cannot be translated faithfully, the system says so rather than inventing a
   number. **The failure mode is "no rule", never "wrong rule".**
 - **Ask the plan.** "Why is turbine 7 late?" is answered from the computed
-  schedule. Only aggregates cross the boundary; the cost model never leaves the
-  process.
+  schedule. The chat model sees your question, a short summary of the computed plan
+  and the small aggregate results of the engine tools it calls (not the wind rows).
+- **Quote reading.** `llm.extract_costs` sends the text of a pasted supplier quote
+  plus the name, group and current € value of each cost field to the model, so the
+  cost rates do leave the process in that one path. Every proposed value is shown to
+  a human before it is applied.
+- **Rule translation** sends only the sentence you typed.
 
 Note what the Rules tab does below: every constraint is labelled with its
 provenance — **WORKBOOK** (came from the data) versus **ASSUMPTION** (a modelling
@@ -148,7 +185,7 @@ verifier says so out loud.
                                   ▼
                               risk.py ── P50/P90 across 19 weather-years
                                   ▼
-                              optimize.py ── recommendation + optimality floor
+                              optimize.py ── recommendation + constant-wind reference cost
                                   ▼
                    explain.py ──► llm.py (aggregates only) ──► demo/ UI
 ```
@@ -167,7 +204,7 @@ implementing one interface.
 | `planner/scheduler.py` | List scheduler over a 6-rule tie-break portfolio; cranes are single-server queues. |
 | `planner/cost.py` | Cranes per physical unit, site, security, labour, crew mobilisation at peak deployment. |
 | `planner/risk.py` | Replays a plan across every historical year; classifies failures instead of dropping them. |
-| `planner/bounds.py` | Weather-free lower bound, so "near-optimal" is measured, not asserted. |
+| `planner/bounds.py` | A capacity-based cost lower bound, exercised by the test suite. The €2.90M reference above does not come from this module; it comes from `perfect_weather_cost` in `planner/optimize.py`. |
 
 One design note worth calling out: a plain greedy scheduler with a single
 tie-break runs up to 13% over in stormy years, so `run_best()` executes six
@@ -184,15 +221,20 @@ pip install -r requirements.txt
 python -m planner.workbook      # parse + validate the project data
 python -m planner.scheduler     # build one schedule, audit it
 python -m planner.cost          # price it
-python -m pytest -q             # 15 tests
+python -m pytest -q             # 15 tests, about a minute
 
 python verify_engine.py         # independent clean-room cost check
 python -m uvicorn demo.server:app --port 8600   # the UI above
 ```
 
-The natural-language layer is optional and off by default — set
-`WINDPLAN_LLM=api` with an Anthropic key to enable it. Everything else runs
-offline, and the engine computes every number either way.
+The natural-language layer is optional, and its default mode is `auto`, not off
+(`planner/llm.py`, `mode()`). In `auto` it uses, in order: a key pasted into the demo
+UI, `ANTHROPIC_API_KEY`, a key file, then the Claude Code OAuth token in
+`~/.claude/.credentials.json` (or `CLAUDE_CODE_OAUTH_TOKEN`); if none is found it
+stays offline. So on a machine where Claude Code is logged in, the demo can call the
+model without any setting. Set `WINDPLAN_LLM=offline` to force it off, or
+`WINDPLAN_LLM=api` to use only an Anthropic API key. The engine computes every
+number either way.
 
 ---
 
@@ -201,7 +243,8 @@ offline, and the engine computes every number either way.
 `data/ExecutionData.xlsx` and `data/WindData.csv` are **synthetic**, generated by
 the two scripts beside them:
 
-- **`make_wind_data.py`** — 20 years of hourly wind from a documented model:
+- **`make_wind_data.py`** — 20 years of hourly wind (starting 2006-05-01, so 19
+  complete calendar years) from a documented model:
   Weibull marginal, seasonal cycle, AR(1) hourly persistence, year-to-year
   variation. Each property earns its place. Independent hourly draws, for
   instance, would hand out a fresh calm window nearly every day and make the
