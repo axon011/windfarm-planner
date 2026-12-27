@@ -11,10 +11,10 @@ mobilise, so mobilisation is what binds, not headcount. Therefore:
   * CREWS never block — every task brings its own crew. Their cost (incl.
     mobilisation at peak deployment) is charged by cost.py.
 
-Scheduling method — MULTI-RULE portfolio (empirically chosen): a plain greedy
-with one fixed tie-break runs up to ~13% over in stormy years, so we run a
-small portfolio of deterministic tie-break rules and keep the cheapest
-schedule. `run()` uses one rule (fast, for sweeps); `run_best()` runs the
+Scheduling method — MULTI-RULE portfolio (empirically chosen): over the
+19 synthetic weather-years the default rule alone costs up to 14.6% more than
+the cheapest of the six for Nov / 1 crane, and up to 6.5% more for Jun / 2
+cranes, so we run a small portfolio of deterministic tie-break rules and keep the cheapest schedule. `run()` uses one rule (fast, for sweeps); `run_best()` runs the
 portfolio (for the final quoted plan).
 
 audit() re-checks a finished schedule: precedence, per-unit crane

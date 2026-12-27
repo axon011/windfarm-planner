@@ -60,8 +60,9 @@ def sweep(start_month: int, start_day: int = 15, *, num_crane_main: int = 1,
           wf: WindField | None = None, wb: Workbook | None = None,
           tiebreak: str = "portfolio", crane_out: tuple | None = None) -> SweepResult:
     """tiebreak="portfolio" (the default) runs every tie-break rule per year and
-    keeps the cheapest audited schedule — measured at −€165k P50 on June·2 vs
-    any single rule, and it can never lose. Pass a rule name for the fast
+    keeps the cheapest schedule. On June with 2 cranes this lowers P50 by €11k
+    (vs the default rule) to €407k (vs "spread"), over the 19 synthetic
+    weather-years. In any year it costs no more than a single rule. Pass a rule name for the fast
     single-rule sweep (delta-style what-ifs where only the DIFFERENCE matters)."""
     wb = wb or load_workbook()
     wf = wf or WindField()

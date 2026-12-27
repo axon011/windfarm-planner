@@ -145,8 +145,9 @@ aggregate summary.
   **decision variable** the optimiser searches (1–4; more than 4 is not searched). The 48-plan
   search ranks June with 2 main cranes first, and a test checks that 2 beats 1 and 3 for a May
   start. That is the best plan found, not a proven optimum. Mob cost vs time-on-site is *the* trade the optimiser weighs.
-- **Scheduler = multi-rule, not plain greedy.** Empirically, a fixed-tie-break greedy runs
-  up to ~13% too expensive in stormy years; a portfolio of 6 deterministic tie-break rules
+- **Scheduler = multi-rule, not plain greedy.** Over the 19 synthetic weather-years, the
+  default rule alone costs up to 14.6% more than the cheapest of the six for Nov / 1 crane, and up
+  to 6.5% more for Jun / 2 cranes. A portfolio of 6 deterministic tie-break rules
   keeps the cheapest schedule, so it never costs more than any single one of those rules.
   Plain greedy for the broad optimiser search; multi-rule to refine the winning plan.
 - **LLM boundary.** Cheap model (Haiku-class), keyword routing, cache-by-hash,

@@ -394,7 +394,14 @@ def _why_text(srch: dict, rec: dict, naive: dict) -> str:
               f"({eur(rec['p50'])} vs {eur(runner['p50'])}) but a tighter "
               f"bad-weather tail ({eur(rec['p90'])} vs {eur(runner['p90'])} "
               f"at P90), so risk-adjusted it wins.")
-    s += " A second main crane cuts the campaign; a third saves no time."
+    # the neighbouring crane counts, straight from the search
+    alts = [f"{p['cranes']} crane{'s' if p['cranes'] > 1 else ''}, "
+            f"{p['days']} days, {eur(p['p50'])}" for p in srch["all"]
+            if p["monthName"] == rec["monthName"]
+            and abs(p["cranes"] - rec["cranes"]) == 1]
+    if alts:
+        s += (f" This plan typically takes {rec['days']} days. The same start with "
+              f"other crane counts: {'; '.join(alts)}.")
     return s
 
 

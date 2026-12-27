@@ -211,8 +211,10 @@ implementing one interface.
 | `planner/bounds.py` | A capacity-based estimate of a cost lower bound, not formally proven. The test suite checks it against two weather-years. The €2.90M reference above does not come from this module; it comes from `perfect_weather_cost` in `planner/optimize.py`. |
 
 One design note worth calling out: a plain greedy scheduler with a single
-tie-break runs up to 13% over in stormy years, so `run_best()` executes six
-deterministic tie-break rules and keeps the cheapest. That is a portfolio, not a
+tie-break can cost noticeably more, so `run_best()` executes six deterministic
+tie-break rules and keeps the cheapest. Over the 19 synthetic weather-years, the
+default rule alone costs up to 14.6% more than the cheapest of the six for the
+November plan with 1 crane, and up to 6.5% more for the June plan with 2 cranes. That is a portfolio, not a
 heuristic gamble — it can never be worse than any single rule.
 
 ---
