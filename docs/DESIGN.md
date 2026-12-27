@@ -114,7 +114,7 @@ aggregate summary.
 | `planner/workbook.py` | Parse+validate the Excel | path → `Workbook` | **Parse-once Pydantic model, full-field validation** (was hand-transcribed constants) |
 | `planner/winddata.py` | Load the wind series | csv → DataFrame(+hour/dow/month) | lru-cached; skip units row |
 | `planner/weather.py` | Feasibility predicate | `WindField`, from_i, activity → (start,end)\|None | vectorised sliding-window masks; A/B/D; holidays; **validated vs worked example** |
-| `planner/scheduler.py` | Place all ~290 tasks | policy → `[Scheduled]`; `audit()` | **multi-rule** resource-pipelined (6 tie-break rules, keep cheapest — measurably better than plain greedy, deterministic); per-unit keys; unlimited crews; audit is a *separate proof* |
+| `planner/scheduler.py` | Place all ~290 tasks | policy → `[Scheduled]`; `audit()` | **multi-rule** resource-pipelined (6 tie-break rules, keep cheapest — measurably better than plain greedy, deterministic); per-unit keys; unlimited crews; audit re-checks a finished schedule with the same rule checks |
 | `planner/cost.py` | Price a schedule | `[Scheduled]` → total + per-turbine + buckets | every € → workbook cell; **top driver data-driven** |
 | `planner/risk.py` | Weather distribution | policy → P50/P90 + `summary()` dict | 19-year sweep; **runway guard classifies failures** |
 | `planner/optimize.py` | Decide + compare | months, crane counts → recommendation; reference cost/gap | grid × robust score `P50+λ(P90−P50)`; **calm-wind reference cost** (same heuristic, constant wind; not a proven bound; called `floor` in the code) |
@@ -128,9 +128,9 @@ aggregate summary.
   name→key slug map and the archetype interpretation. Full-field validation on load.
 - **Determinism.** No RNG in the core; seed anything that needs it (a future GRASP
   pass). Same inputs → identical schedule → reproducible numbers.
-- **Validation ≠ audit.** `weather.validate_worked_example()` proves the *kernel*
-  reproduces a hand-computed case; `scheduler.audit()` independently proves each
-  *schedule* is legal. Two separate checks, run in tests and shown in the auditor tab.
+- **Validation ≠ audit.** `weather.validate_worked_example()` checks that the *kernel*
+  reproduces a hand-computed case; `scheduler.audit()` re-checks a finished *schedule* using
+  the scheduler's own rule checks, so it would not catch an error in a rule check. Both run in tests and shown in the auditor tab.
 - **Resources: unlimited, mob-cost-limited.** Crews are dedicated —
   one per task per turbine, scaling with parallelism; no pooled option. Crane count is a
   **decision variable** the optimiser searches (1–4; more than 4 is not searched). The 48-plan

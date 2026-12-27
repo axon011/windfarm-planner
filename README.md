@@ -117,8 +117,8 @@ at all, so the gap is not a measure of how much could still be saved.
 This was the central design judgement, so it is worth stating plainly.
 
 **No LLM decides when a crane lifts.** The scheduling is a deterministic simulator
-over an hourly wind series. Same inputs, same plan, every time — and `audit()`
-re-proves the result from scratch afterwards.
+over an hourly wind series. Same inputs, same plan, every time, and `audit()`
+can re-check a finished schedule against the same rules.
 
 **The LLM sits at the human edges only**, where language genuinely is the problem:
 
@@ -147,21 +147,22 @@ choice I made). A user can see which is which, and switch the assumptions off.
 
 ## Verification
 
-Cost engines are easy to get quietly wrong, so correctness is checked three
-independent ways rather than asserted:
+Cost engines are easy to get quietly wrong, so correctness is checked in three
+ways:
 
-1. **`audit()`** independently re-proves every schedule it produces — all 286
-   tasks of the recommended plan against precedence, per-crane serialisation, and
-   hour-by-hour constraint compliance, with zero violations. It uses the same
-   plug-in checks the scheduler used, so a user-added rule gets audited too.
+1. **`audit()`** re-checks a finished schedule against precedence, per-crane
+   serialisation, and hour-by-hour constraint compliance. The demo runs it on the
+   recommended plan in one weather-year (2018): 286 tasks, zero violations. It uses the
+   same plug-in checks as the scheduler, so it covers user-added rules, but it would not
+   catch an error in a check itself.
 2. **`verify_engine.py`** is a clean-room recompute: it reads the raw Excel cost
    sheet directly, rebuilds the total from first principles, and compares against
    the engine **to the euro**. It also proves sensitivity invariants — raise the
    crane rate €1,000/day and the total must rise by exactly €1,000 × crane-days —
    and then *lists the assumptions it cannot prove* instead of burying them.
 3. **The test suite** pins structural facts, not just numbers: the 15:00 latest
-   legal start; more allowed hours must never cost more; the lower bound must
-   never exceed the achieved cost.
+   legal start; more allowed hours must never cost more; the estimated lower
+   bound must not exceed the achieved cost in two sample weather-years.
 
 That third category matters most. The engine's numbers are only "correct"
 relative to its inputs and rules — not validated against a real invoice — and the
@@ -205,7 +206,7 @@ implementing one interface.
 | `planner/scheduler.py` | List scheduler over a 6-rule tie-break portfolio; cranes are single-server queues. |
 | `planner/cost.py` | Cranes per physical unit, site, security, labour, crew mobilisation at peak deployment. |
 | `planner/risk.py` | Replays a plan across every historical year; classifies failures instead of dropping them. |
-| `planner/bounds.py` | A capacity-based cost lower bound, exercised by the test suite. The €2.90M reference above does not come from this module; it comes from `perfect_weather_cost` in `planner/optimize.py`. |
+| `planner/bounds.py` | A capacity-based estimate of a cost lower bound, not formally proven. The test suite checks it against two weather-years. The €2.90M reference above does not come from this module; it comes from `perfect_weather_cost` in `planner/optimize.py`. |
 
 One design note worth calling out: a plain greedy scheduler with a single
 tie-break runs up to 13% over in stormy years, so `run_best()` executes six

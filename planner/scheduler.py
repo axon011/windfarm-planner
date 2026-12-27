@@ -17,8 +17,9 @@ small portfolio of deterministic tie-break rules and keep the cheapest
 schedule. `run()` uses one rule (fast, for sweeps); `run_best()` runs the
 portfolio (for the final quoted plan).
 
-audit() independently re-proves every schedule: precedence, per-unit crane
-serialization, and qualifying-hours compliance via the SAME plug-in checks.
+audit() re-checks a finished schedule: precedence, per-unit crane
+serialization, and qualifying-hours compliance. It uses the SAME plug-in checks
+as the scheduler, so it can catch placement errors but not an error in a check.
 """
 from __future__ import annotations
 
@@ -205,7 +206,7 @@ def run_best(start_year: int, start_month: int, start_day: int, *,
 
 
 # ---------------------------------------------------------------------------
-# audit — the independent proof
+# audit: re-check a finished schedule with the same plug-in checks
 # ---------------------------------------------------------------------------
 def audit(scheduled: list[Scheduled], wf: WindField) -> list[str]:
     problems: list[str] = []

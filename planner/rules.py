@@ -208,7 +208,7 @@ def _translate_via_llm(text: str, rs: RuleSet) -> dict | None:
             "scope": "not yet a registered check type",
             "note": (raw.get("reason") or "This needs a new check in the "
                      "engine — the AI drafts it, an engineer approves it, the "
-                     "audit re-proves every plan, then the sweep prices it.")}
+                     "audit re-checks a schedule under it, then the sweep prices it.")}
 
 
 def _translate_keywords(text: str, rs: RuleSet) -> dict:
@@ -298,7 +298,7 @@ def _translate_keywords(text: str, rs: RuleSet) -> dict:
             "interp": f"Restrict scheduling according to: “{text.strip()}”.",
             "scope": "not yet a registered check type",
             "note": ("This needs a new check in the engine — the AI drafts it, an "
-                     "engineer approves it, the audit re-proves every plan, then "
+                     "engineer approves it, the audit re-checks a schedule under it, then "
                      "the sweep prices it. No number until then.")}
 
 

@@ -1,21 +1,30 @@
 """
-Deterministic COST LOWER BOUND — a provable floor under any feasible schedule.
+Deterministic capacity-based ESTIMATE of a cost lower bound.
+
+Not formally proven. Known gaps in the argument:
+  * the single-turbine term adds up the hours of all its tasks, although some
+    may overlap (OFFLOAD_REST can run alongside BOTTOM and MID1);
+  * "most permissive mask" means the mask with the most qualifying hours on
+    average, which need not cover every hour the other masks allow.
+What is checked: gap_report() asserts bound <= scheduler cost for each year it
+runs, and the test suite checks two weather-years. That can catch a wrong
+bound but cannot prove a right one. Names such as cost_lower_bound are kept
+for compatibility.
 
 The portfolio scheduler (scheduler.py) is fast and audited but not provably
-optimal. To quote an honest optimality gap ("the plan is within X% of ANY
-possible schedule") we need a number that no schedule of this scenario can
-beat. This module computes one from CAPACITY relaxations of the problem:
+optimal. This module estimates how low the cost of any schedule could go,
+using CAPACITY relaxations of the problem:
 
   A resource that must perform H hours of weather-qualifying work cannot fit
   them into fewer calendar days than the densest stretch of qualifying hours
   ANYWHERE in the record (at or after site access) can hold. That minimum
-  window is position-independent, so it floors every schedule — including one
-  that idles first and shifts the whole campaign into better weather.
+  window is position-independent, so the argument also covers a schedule that
+  idles first and shifts the whole campaign into better weather.
 
 Applied per resource:
   * each main-crane unit: its turbines' lift hours through the most permissive
-    lift mask (relocation hours are dropped — a subset of the work only makes
-    the floor smaller, never invalid);
+    lift mask (relocation hours are dropped, which only makes the estimate
+    smaller);
   * pre-install / offload cranes: their own workloads the same way;
   * one turbine's work content: floors the site span alongside the cranes.
 
@@ -24,7 +33,7 @@ CHAINING its workload from the start date. The per-year `lb <= actual`
 assertion in gap_report() caught that bound WRONG in Nov-2011 — portfolio
 schedules can delay work into calmer weather and pack it tighter than a
 start-anchored chain. The chain bounds were replaced by these capacity
-floors, which are anchor-free and therefore valid by construction. Keep the
+floors, which do not depend on the start date. Keep the
 assertion forever: it is the thing that catches the next wrong bound.
 
 cost_lower_bound() turns the day floors into a euro floor, mirroring cost.py
@@ -53,8 +62,8 @@ def _min_window_days(wf: WindField, from_i: int, acts: list[Activity],
                      hours: float) -> float | None:
     """Smallest number of days any window at-or-after from_i can contain
     `hours` qualifying hours, using the MOST PERMISSIVE mask among `acts`
-    (over-permitting keeps the floor valid; every counted hour must be doable
-    under at least one act's conditions, and we grant it the loosest).
+    (the mask with the highest average share of qualifying hours; it is not
+    checked that this mask covers every hour the others allow).
     Vectorised two-pointer via searchsorted; None if the record can't fit it."""
     if hours <= 0 or not acts:
         return 0.0
@@ -100,7 +109,7 @@ def _unit_turbines(num_wtg: int, n: int, u: int) -> list[int]:
 def _unit_floor_days(wb: Workbook, wf: WindField, from_i: int,
                      u: int, n: int) -> float | None:
     """Capacity floor for one main-crane unit: its turbines' LIFT hours only
-    (relocations dropped — a subset keeps the floor valid) through the most
+    (relocations dropped, which only lowers the estimate) through the most
     permissive lift mask."""
     lifts = _main_lift_acts(wb)
     k = len(_unit_turbines(wb.params.num_wtg, n, u))
@@ -125,7 +134,8 @@ def _turbine_floor_days(wb: Workbook, wf: WindField, from_i: int) -> float | Non
     """One turbine's work content floors the site span two ways; take the max:
     (a) its working-hours activities through their most permissive mask,
     (b) ALL its hours (incl. 24/7 testing) through the loosest mask present.
-    Both are capacity floors on any schedule's site span."""
+    Both assume the turbine's tasks do not overlap, which is not guaranteed:
+    OFFLOAD_REST can run alongside BOTTOM and MID1."""
     acts_all: list[Activity] = []
     for a in wb.per_wtg:
         acts_all.extend([a] * (wb.params.blades_per_wtg if a.key == "BLADES" else 1))
@@ -185,9 +195,9 @@ def span_lower_bounds(year: int, month: int, day: int, n_main: int,
 # ---------------------------------------------------------------------------
 def cost_lower_bound(year: int, month: int, day: int, n_main: int,
                      wf: WindField, wb: Workbook) -> dict:
-    """A euro floor under any feasible schedule of this scenario. Every term is
-    <= the corresponding true cost line in cost.py; where uncertain we take the
-    smaller value. Returns total, per_turbine, and a per-term breakdown."""
+    """Estimated euro lower bound for this scenario (not formally proven, see
+    the module docstring). Every term is meant to be <= the corresponding true
+    cost line in cost.py; where uncertain we take the smaller value. Returns total, per_turbine, and a per-term breakdown."""
     cb = wb.cost
     start_i = wf.start_index_for(year, month, day)
     if start_i is None:
@@ -338,7 +348,7 @@ if __name__ == "__main__":
         print(f"\n=== {lab} ===  ({gr.n_years} yrs, {time.time() - t0:.1f}s)")
         print(f"  portfolio P50  €{gr.p50_actual:,.0f}")
         print(f"  lower     P50  €{gr.p50_lb:,.0f}")
-        print(f"  GAP            {gr.gap_pct:.1f}%   (plan within this of any schedule)")
+        print(f"  GAP            {gr.gap_pct:.1f}%   (to the estimated bound, not proven)")
         print(f"  span binds:    {gr.binds_example}")
         print(f"  --- representative year {med_year} (actual €{actual:,.0f}) ---")
         print(f"  day floors:    single-turbine {sb['single_turbine_days']:.1f} | "

@@ -1060,7 +1060,7 @@ def _reuse_scheds(spec: dict, old_rsv: str, new_rsv: str) -> int:
             spot = spot or cands[0]
         if not untouched or spot is None:
             continue
-        if scheduler.audit(spot, _wf(g, new_rsv)):    # belt: re-prove one
+        if scheduler.audit(spot, _wf(g, new_rsv)):    # belt: re-check one
             continue
         with _lock:
             _cache[("scheds", m, c, g, new_rsv)] = ent
@@ -1474,7 +1474,7 @@ CHAT_SYSTEM = (
     "offer to run it rather than quoting a figure. If asked whether the plan "
     "is optimal, say honestly that it is not proven optimal. Every quoted "
     "number is the CHEAPEST of six "
-    "independent audited scheduling strategies per weather-year (never worse "
+    "scheduling rules per weather-year (never worse "
     "than any single one). For comparison, the recommended plan's P50 is "
     "about 23% above the same greedy scheduler run in constant calm wind "
     "(about €2.9M). That is a reference value, not a proven lower bound, and "
