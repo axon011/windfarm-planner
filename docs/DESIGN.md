@@ -133,11 +133,12 @@ aggregate summary.
   *schedule* is legal. Two separate checks, run in tests and shown in the auditor tab.
 - **Resources: unlimited, mob-cost-limited.** Crews are dedicated —
   one per task per turbine, scaling with parallelism; no pooled option. Crane count is a
-  **decision variable** the optimiser searches (1–4; beyond 4 is provably dominated —
-  verified optimum = 2 main cranes). Mob cost vs time-on-site is *the* trade the optimiser weighs.
+  **decision variable** the optimiser searches (1–4; more than 4 is not searched). The 48-plan
+  search ranks June with 2 main cranes first, and a test checks that 2 beats 1 and 3 for a May
+  start. That is the best plan found, not a proven optimum. Mob cost vs time-on-site is *the* trade the optimiser weighs.
 - **Scheduler = multi-rule, not plain greedy.** Empirically, a fixed-tie-break greedy runs
-  up to ~13% too expensive in stormy years; a portfolio of ~6 deterministic tie-break rules
-  (keep the cheapest) recovers 83–96% of any search's gain in ~100ms, deterministically.
+  up to ~13% too expensive in stormy years; a portfolio of 6 deterministic tie-break rules
+  keeps the cheapest schedule, so it never costs more than any single one of those rules.
   Plain greedy for the broad optimiser search; multi-rule to refine the winning plan.
 - **LLM boundary.** Cheap model (Haiku-class), keyword routing, cache-by-hash,
   ledgered spend, graceful offline fallback; aggregates cross, plus the text paths listed in §4 seam 3.

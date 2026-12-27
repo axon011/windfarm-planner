@@ -349,9 +349,9 @@ def _search(gust: float = 1.0, rsv: str | None = None) -> dict:
             return _cache[key]
     ranked = []
     for m in MONTHS.values():
-        for c in (1, 2, 3, 4):       # all counts — the "why" text says 48 plans, so
-                                     # rank 48 (4 is always dominated, but prove it
-                                     # live rather than assert it; warm cache = free)
+        for c in (1, 2, 3, 4):       # all counts: the "why" text says 48 plans, so
+                                     # rank all 48 (4 cranes is priced too, not
+                                     # assumed to lose; warm cache = free)
             t0 = time.monotonic()
             try:
                 ranked.append(plan(m, c, gust, rsv=rsv))
