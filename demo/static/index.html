@@ -227,12 +227,12 @@
     <div class="grid11">
       <div class="col">
         <div class="card" style="padding:20px 24px">
-          <div class="h3"><span class="mark">A</span>How close to perfect is this plan?</div>
-          <p class="lead">Same engine run with weather removed — a hard lower bound no schedule can beat.</p>
-          <div class="floorbar"><div class="f" id="floorF" style="width:89%">Physical floor —</div><div class="w" id="floorW" style="width:11%">—</div></div>
+          <div class="h3"><span class="mark">A</span>How far is this plan above a calm-wind run?</div>
+          <p class="lead">The same greedy scheduler run in constant calm wind. A reference value, not a proven lower bound.</p>
+          <div class="floorbar"><div class="f" id="floorF" style="width:89%">Calm-wind reference —</div><div class="w" id="floorW" style="width:11%">—</div></div>
           <div class="legend">
-            <span><i class="sw" style="background:var(--floor)"></i>Irreducible: work, working hours, precedence</span>
-            <span><i class="sw" style="background:#ec1c24"></i>Weather delay — the naive November plan wastes <b id="naivegap" style="color:var(--ink)">—</b></span>
+            <span><i class="sw" style="background:var(--floor)"></i>Calm-wind reference cost: work, working hours, precedence, crane queues</span>
+            <span><i class="sw" style="background:#ec1c24"></i>Cost above the reference, as a share of the plan's own cost. Naive November plan: <b id="naivegap" style="color:var(--ink)">—</b></span>
           </div>
         </div>
         <div class="card" style="padding:20px 24px">
@@ -361,7 +361,7 @@
     </div>
   </section>
 
-  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six audited scheduling strategies per weather-year; a certified lower bound (≈€2.9M, weather removed) puts the recommended plan within ~23% of any possible schedule · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
+  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six audited scheduling strategies per weather-year; the recommended plan costs ~23% more than the same greedy scheduler run in calm wind (≈€2.9M), a reference value and not a proven lower bound · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
 </div>
 
 <script>
@@ -781,7 +781,7 @@ async function loadContext(){
     $('costbadge').style.display = '';
   } else { $('costbadge').style.display = 'none'; }
   $('decsave').textContent = 'Saves ' + eurM(c.savingP50) + ' against the obvious November plan.';
-  $('floorF').textContent = 'Physical floor ' + eurM(c.floor);
+  $('floorF').textContent = 'Calm-wind reference ' + eurM(c.floor);
   $('floorF').style.width = (100 - c.gapPct) + '%';
   $('floorW').textContent = '+' + c.gapPct + '%';
   $('floorW').style.width = c.gapPct + '%';

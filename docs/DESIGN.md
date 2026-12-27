@@ -34,7 +34,7 @@ own sake.
 | Code hard-coded "Main Crane is dominant" | **Never hard-code a claim the data should decide** — top driver read from the breakdown live |
 | Hand-transcribed constants, spot-checked only, two sources of truth | **Single source of truth**: parse the workbook once into a Pydantic-validated model; full-field drift guard |
 | UI levers desynced from the shown plan | **Explicit UI state discipline** (staged `_pending` writes, keyed widgets) |
-| Exact solvers waste effort on a problem this shape | **Greedy simulator + small policy search + optimality floor** to *certify* near-optimality, not an MILP |
+| Exact solvers waste effort on a problem this shape | **Greedy simulator + small policy search + calm-wind reference cost** for comparison, not an MILP. The reference is not a proven bound |
 | "What if you had a live forecast?" | **A single weather seam** (`WindField`) so historical-hindsight and a production forecast are interchangeable |
 
 ## 3. Regression targets (the numbers the test suite pins)
@@ -52,10 +52,10 @@ test suite's assertions.
 - Hindsight caveat: the plan is chosen and scored on the same 19 weather-years (in-sample).
 - Runner-up shape check: May·2 = €3.72M / 78 d; Jun·3 = €3.64M / 50 d (faster,
   dearer — cheapest and fastest are different plans); Jul·2 = €3.77M / 72 d.
-- Optimality floor (the same heuristic under constant calm wind, not an exact bound): **€2.90M**.
-  The recommended plan's P50 is 18.6% above the floor as a share of its own cost
-  ((P50 − floor) / P50), i.e. 23% more than the floor; the naive plan is 44% of its cost above
-  its own floor (€3.14M).
+- Calm-wind reference cost (the same greedy scheduler under constant calm wind, not a proven
+  lower bound): **€2.90M**. The recommended plan's P50 is 23% above the reference. As a share of
+  the plan's own cost, (P50 − reference) / P50, the gap is 18.6%. For the naive plan that share is
+  44%, against its own reference (€3.14M).
 - Single-year deterministic (2020 weather): Nov / 1 crane = **€6.32M · 191 d**.
 - A summer start is cheaper and shorter than a November start, at every crane count.
 - Every scheduled plan passes `audit()` with zero violations (286 tasks on the
@@ -78,7 +78,7 @@ test suite's assertions.
                                         ▼
                                  planner/risk.py ── sweep() → P50/P90 across 19 years
                                         ▼
-                                 planner/optimize.py ── recommend() + optimality floor
+                                 planner/optimize.py ── recommend() + calm-wind reference
                                         ▼
                         ┌───────────────┴───────────────┐
                         ▼                                ▼
@@ -117,7 +117,7 @@ aggregate summary.
 | `planner/scheduler.py` | Place all ~290 tasks | policy → `[Scheduled]`; `audit()` | **multi-rule** resource-pipelined (6 tie-break rules, keep cheapest — measurably better than plain greedy, deterministic); per-unit keys; unlimited crews; audit is a *separate proof* |
 | `planner/cost.py` | Price a schedule | `[Scheduled]` → total + per-turbine + buckets | every € → workbook cell; **top driver data-driven** |
 | `planner/risk.py` | Weather distribution | policy → P50/P90 + `summary()` dict | 19-year sweep; **runway guard classifies failures** |
-| `planner/optimize.py` | Decide + certify | months, crane counts → recommendation; floor/gap | grid × robust score `P50+λ(P90−P50)`; **perfect-weather floor** (same heuristic, constant wind) |
+| `planner/optimize.py` | Decide + compare | months, crane counts → recommendation; reference cost/gap | grid × robust score `P50+λ(P90−P50)`; **calm-wind reference cost** (same heuristic, constant wind; not a proven bound; called `floor` in the code) |
 | `planner/explain.py` | Causal why-traces | schedule, target → chain | DAG walk; weather vs resource attribution |
 | `planner/llm.py` | LLM at the edge | question, summary → text | **route before call; aggregates-only; ledger; never raises** |
 | `demo/server.py` | Two-tab UI | — | decider tab + auditor tab; levers; theme |
@@ -166,7 +166,7 @@ assumption, and §4's seams make each a localised future change, not a rewrite.
 3. `planner/weather.py` — constraint kernel + worked-example validation
 4. `planner/scheduler.py` — greedy scheduler + audit
 5. `planner/cost.py` — cost engine
-6. `planner/risk.py` + `planner/optimize.py` — sweep, recommender, floor
+6. `planner/risk.py` + `planner/optimize.py` — sweep, recommender, calm-wind reference
 7. `planner/explain.py` + `planner/llm.py` — why-traces + LLM boundary
 8. `demo/server.py` + `tests/` — UI + regression suite against §3 targets
 
@@ -174,5 +174,5 @@ assumption, and §4's seams make each a localised future change, not a rewrite.
 
 The §3 regression targets are the acceptance test. The build is done when: the
 worked example validates, every plan audits clean, the naive and seasoned numbers
-reproduce within rounding, and the optimiser recommends the summer/2-crane plan with
-a certified floor gap. Only then does it ship.
+reproduce within rounding, and the optimiser recommends the summer/2-crane plan and
+reports its gap to the calm-wind reference cost. Only then does it ship.

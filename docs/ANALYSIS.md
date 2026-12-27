@@ -101,7 +101,7 @@ It is a **scheduling problem you optimise**, in two layers:
 - **Inner (scheduling/feasibility)** — "given a policy, place the ~290 tasks." This is *the heart*; invest here for correctness.
 - **Outer (optimisation)** — "which policy is cheapest and most robust." This layer should be deliberately **modest**. The useful decision space is tiny — 12 *identical* turbines, so the money is in ~2 policy knobs (season, cranes).
 
-**Consequence:** the right method is a **fast, auditable simulator + a small robust policy search + an optimality floor to certify near-optimality** — not a heavyweight exact solver (MILP/CP-SAT), whose per-year optimum is worthless under 24% weather variance anyway.
+**Consequence:** the right method is a **fast, auditable simulator + a small robust policy search + a calm-wind reference cost for comparison (not a proven bound)**, not a heavyweight exact solver (MILP/CP-SAT), whose per-year optimum is worthless under 24% weather variance anyway.
 
 ## 6. What this analysis dictates for the build
 
@@ -111,7 +111,7 @@ It is a **scheduling problem you optimise**, in two layers:
 | **Greedy resource-pipelined scheduler**, not MILP | robustness problem, not exactness problem; must sweep 19 years fast |
 | **Cost = duration × daily burn**, traced to workbook cells | cost is time-driven, and every € has to be traceable back to a cell |
 | **P50/P90 across all weather-years**, robust objective | 24% year spread; a bid needs a range, not a point |
-| **Small grid optimiser + perfect-weather floor** | tiny decision space; the floor certifies quality without a solver |
+| **Small grid optimiser + calm-wind reference cost** | tiny decision space; the reference shows how much a plan costs above a calm-wind run, but does not prove it is near-optimal |
 | **Parse workbook once → validated typed model (single source of truth)** | fixes the drift risk of hand-transcribed constants; correctness first |
 | **LLM only at the human edge, aggregates-only** | the maths must stay exact and auditable, and the cost book never needs to leave the process |
 | **Two-tab UI: decider + auditor** | a non-technical user must decide; a technical reader must be able to verify |

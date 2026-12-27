@@ -79,19 +79,20 @@ tighter bad-year tail.
 and it still wins — because the dominant cost is not the crane, it is the *site*
 standing idle at €8.5k/day. Compressing 189 days to 64 saves more than the crane adds.
 
-### How close to optimal?
+### How far above a calm-wind run?
 
-The "lower bound" is the same list-scheduling heuristic run under constant calm
+The calm-wind reference cost is the same list-scheduling heuristic run under constant calm
 wind (5 m/s, below every lift limit), with working hours still applied
-(`perfect_weather_cost` in `planner/optimize.py`). It is not an exact solver's
-bound: a better scheduler could in principle beat it.
+(`perfect_weather_cost` in `planner/optimize.py`). It is not a proven
+lower bound: a better scheduler could beat it, so it does not show how close the plan is
+to optimal.
 
-For the recommended plan it is €2.90M against a P50 of €3.56M. By the formula in
-`optimality_gap`, (P50 − floor) / P50, that is **18.6%** of the plan's cost; the plan
-costs **23% more** than the floor (3.56 / 2.90). The naive November plan has its own
-floor (€3.14M): it is 44% of its cost above it, or 78% more. Part of the gap is the
-floor's generosity (no weather waiting at all), but the number is a heuristic
-reference point, not proof of how much is left.
+For the recommended plan it is €2.90M against a P50 of €3.56M. The plan
+costs **23% more** than the reference (3.56 / 2.90). `optimality_gap` reports the same gap
+as a share of the plan's own cost, (P50 − reference) / P50, which is **18.6%**. The code
+calls the reference `floor`. The naive November plan has its own reference (€3.14M): it
+costs 78% more, or 44% as a share of its own cost. The reference has no weather waiting
+at all, so the gap is not a measure of how much could still be saved.
 
 ![Verification and the full search](docs/img/verification.jpg)
 

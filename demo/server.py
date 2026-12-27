@@ -687,7 +687,8 @@ def api_location(body: Location):
 
 
 def _evidence(rm: int, rc: int, rsv: str) -> dict:
-    """The floor / optimality-gap / audit — these depend on weather+rules and
+    """The calm-wind reference cost (key "floor", not a proven lower bound),
+    the gap to it (share of the plan's P50) and the audit. These depend on weather+rules and
     the recommended scenario, but NOT on the cost book (optimality_gap uses the
     base workbook cost throughout). Cache on (scenario, rules) so a cost change
     reuses them instead of re-scheduling — the 2 s that made cost feel slow."""
@@ -1396,8 +1397,9 @@ CHAT_TOOLS = [
          "required": ["month", "cranes"]}},
     {"name": "get_recommendation",
      "description": "The engine's recommended plan vs the naive Nov/1-crane "
-     "baseline: both costs, the saving, the optimality gap to the perfect-"
-     "weather floor, and whether every scheduled task passed the audit.",
+     "baseline: both costs, the saving, the gap to a calm-wind "
+     "reference cost (gap_to_floor_pct, a share of the plan's own P50; the "
+     "reference is not a proven lower bound), and whether every scheduled task passed the audit.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "trace_turbine",
      "description": "Explain why the last turbine hands over when it does — how "
@@ -1470,12 +1472,15 @@ CHAT_SYSTEM = (
     "forecast risk — the gust multiplier is available as a stress-test the "
     "user can run, but no headline forecast-margin number is precomputed, so "
     "offer to run it rather than quoting a figure. If asked whether the plan "
-    "is optimal: honest answer — every quoted number is the CHEAPEST of six "
+    "is optimal, say honestly that it is not proven optimal. Every quoted "
+    "number is the CHEAPEST of six "
     "independent audited scheduling strategies per weather-year (never worse "
-    "than any single one), and a certified lower bound (no schedule can beat "
-    "it: about €2.9M with weather removed) puts the recommended plan within "
-    "about 23%; most of that slack is the bound's generosity (it assumes "
-    "impossibly perfect weather-packing), not proven waste. For things the "
+    "than any single one). For comparison, the recommended plan's P50 is "
+    "about 23% above the same greedy scheduler run in constant calm wind "
+    "(about €2.9M). That is a reference value, not a proven lower bound, and "
+    "it does not show how much could still be saved. gap_to_floor_pct is the "
+    "same gap as a share of the plan's own cost, so it is smaller (about "
+    "19%). For things the "
     "engine truly "
     "doesn't model (a crane breakdown, a supplier switch), say what it can and "
     "can't show. Be honest about limits. When the user works backwards from a "

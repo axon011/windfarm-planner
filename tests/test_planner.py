@@ -91,6 +91,7 @@ def test_two_cranes_beat_one_and_three_in_may(wf):
 
 
 def test_floor_gap_sane():
+    # "floor" is the calm-wind reference cost, not a proven lower bound
     g = optimality_gap(5, 2)
     assert 0 < g["gap_pct"] < 40
     assert g["floor_eur"] < g["actual_p50_eur"]
@@ -151,7 +152,8 @@ def test_audit_clean_under_user_rule():
 
 
 def test_lower_bound_below_actual():
-    # the optimality-gap floor must never exceed what the scheduler achieves
+    # the capacity bound in planner/bounds.py (not the calm-wind reference in
+    # optimize.py) must never exceed what the scheduler achieves
     from planner.bounds import cost_lower_bound
     from planner.cost import compute
     wf = WindField()

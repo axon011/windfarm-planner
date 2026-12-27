@@ -7,9 +7,11 @@ mobilisation cost), each candidate a full multi-year sweep, ranked on the
 robust objective  P50 + lambda*(P90-P50).  Deliberately NOT searched:
 turbine order (identical turbines) and the gust factor (an assumption knob).
 
-The optimality FLOOR runs the SAME engine with weather removed (constant
-benign wind) — a hard lower bound that certifies how close the plan is to
-the physical limit without needing an exact solver.
+The calm-wind REFERENCE cost runs the same greedy scheduler once, with its
+default tie-break rule, in constant calm wind. A greedy schedule is not an
+optimum, so this is a reference value and not a proven lower bound: a better
+schedule could cost less. The names "floor" and "optimality_gap" below are
+kept for compatibility and refer to this reference.
 """
 from __future__ import annotations
 
@@ -64,7 +66,8 @@ def recommend(months=(3, 4, 5, 6, 7, 8, 9, 10, 11), crane_options=(1, 2, 3, 4),
 
 
 def perfect_weather_cost(month: int, cranes: int, day: int = 15) -> float:
-    """Floor: same scheduler, weather never blocks (working hours still do)."""
+    """Calm-wind reference cost: same greedy scheduler, weather never blocks
+    (working hours still do). Not a proven lower bound."""
     wf = WindField(constant=PERFECT_WIND)
     year = wind_years()[0]
     sched = scheduler.run(year, month, day, num_crane_main=cranes, wf=wf)
@@ -72,6 +75,11 @@ def perfect_weather_cost(month: int, cranes: int, day: int = 15) -> float:
 
 
 def optimality_gap(month: int, cranes: int, wf: WindField | None = None) -> dict:
+    """Gap between the plan's P50 cost and the calm-wind reference cost.
+
+    Despite the names, this is not a distance to a proven optimum. "floor_eur"
+    is perfect_weather_cost(), a greedy reference run. "gap_pct" is the gap as
+    a share of the plan's own P50, not of the reference."""
     actual = sweep(month, 15, num_crane_main=cranes, wf=wf).summary()
     floor = perfect_weather_cost(month, cranes)
     p50 = actual["cost_total_p50_eur"]
