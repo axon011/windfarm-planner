@@ -396,7 +396,7 @@ def _why_text(srch: dict, rec: dict, naive: dict) -> str:
               f"at P90), so risk-adjusted it wins.")
     # the neighbouring crane counts, straight from the search
     alts = [f"{p['cranes']} crane{'s' if p['cranes'] > 1 else ''}, "
-            f"{p['days']} days, {eur(p['p50'])}" for p in srch["all"]
+            f"{p['days']} days, {eur(p['p50'])}" for p in sorted(srch["all"], key=lambda p: p["cranes"])
             if p["monthName"] == rec["monthName"]
             and abs(p["cranes"] - rec["cranes"]) == 1]
     if alts:
