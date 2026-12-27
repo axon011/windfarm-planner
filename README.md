@@ -155,12 +155,14 @@ ways:
    recommended plan in one weather-year (2018): 286 tasks, zero violations. It uses the
    same plug-in checks as the scheduler, so it covers user-added rules, but it would not
    catch an error in a check itself.
-2. **`verify_engine.py`** is a clean-room recompute: it reads the raw Excel cost
-   sheet directly, rebuilds the total from first principles, and compares against
-   the engine **to the euro**. It also proves sensitivity invariants — raise the
-   crane rate €1,000/day and the total must rise by exactly €1,000 × crane-days —
+2. **`verify_engine.py`** recomputes the cost of one schedule: it reads the rates
+   from the raw Excel cost sheet, rebuilds the total with its own cost code, and compares
+   against the engine **to the euro**. It takes the schedule, the crane types and the hours
+   per labour day from the engine, so it checks the cost arithmetic, not the schedule. It
+   also checks sensitivity invariants (raise the crane rate €1,000/day and the total must
+   rise by exactly €1,000 × crane-days)
    and then *lists the assumptions it cannot prove* instead of burying them.
-3. **The test suite** pins structural facts, not just numbers: the 15:00 latest
+3. **The test suite** checks structural facts, not the euro results above: the 15:00 latest
    legal start; more allowed hours must never cost more; the estimated lower
    bound must not exceed the achieved cost in two sample weather-years.
 
@@ -225,7 +227,7 @@ python -m planner.scheduler     # build one schedule, audit it
 python -m planner.cost          # price it
 python -m pytest -q             # 15 tests, about a minute
 
-python verify_engine.py         # independent clean-room cost check
+python verify_engine.py         # separate recompute of the cost total
 python -m uvicorn demo.server:app --port 8600   # the UI above
 ```
 

@@ -360,7 +360,7 @@
     </div>
   </section>
 
-  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six audited scheduling strategies per weather-year; the recommended plan costs ~23% more than the same greedy scheduler run in calm wind (≈€2.9M), a reference value and not a proven lower bound · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
+  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six scheduling rules per weather-year; the recommended plan costs ~23% more than the same greedy scheduler run in calm wind (≈€2.9M), a reference value and not a proven lower bound · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
 </div>
 
 <script>
@@ -785,7 +785,7 @@ async function loadContext(){
   $('floorW').textContent = '+' + c.gapPct + '%';
   $('floorW').style.width = c.gapPct + '%';
   $('naivegap').textContent = c.naiveGapPct + '%';
-  $('audittxt').textContent = c.auditTasks + ' tasks: precedence, crane & crew clashes, wind limits, working hours. ' + c.auditProblems + ' violations.';
+  $('audittxt').textContent = c.auditTasks + ' tasks: precedence, crane clashes, wind limits, working hours and the other active rules. ' + c.auditProblems + ' violations.';
   const rows = c.ranking.map((p, i) =>
     '<tr' + (i === 0 ? ' class="win"' : '') + '><td>' + p.monthName + ' · ' + p.cranes + (p.cranes>1?' cranes':' crane') +
     (i === c.ranking.length - 1 ? ' <span style="color:var(--muted)">(the obvious plan)</span>' : '') + '</td>' +

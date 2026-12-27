@@ -18,7 +18,7 @@ own sake.
 |---|---|
 | Exact, validated constraint core | the constraint interaction is the real problem; everything downstream rests on it |
 | Documented, defensible trade-offs | every architectural choice can be argued for out loud, not just asserted |
-| AI at the edge, engine audited | the maths is deterministic and checkable; the LLM only narrates |
+| AI at the edge, deterministic engine | the maths is deterministic and checkable; the LLM only narrates |
 | Two-tab UI, plain-English answers | a non-technical colleague can act on it without reading code |
 | Validation, audit, data-safety, cost meter | the failure modes are named and instrumented, not hoped away |
 | Weather-risk-decision framing | it answers the question behind the question, not just the literal ask |
@@ -37,11 +37,19 @@ own sake.
 | Exact solvers waste effort on a problem this shape | **Greedy simulator + small policy search + calm-wind reference cost** for comparison, not an MILP. The reference is not a proven bound |
 | "What if you had a live forecast?" | **A single weather seam** (`WindField`) so historical-hindsight and a production forecast are interchangeable |
 
-## 3. Regression targets (the numbers the test suite pins)
+## 3. Regression targets (reference numbers)
 
 These are the current verified outputs, computed from the synthetic dataset in
-`data/`. The engine is correct only if it reproduces them (±rounding); they are the
-test suite's assertions.
+`data/`. The engine is correct only if it reproduces them (±rounding). Compare them by
+re-running the search: the test suite does not assert the euro amounts or day counts.
+
+What the tests do assert: the 15:00 latest start; a startable fraction between 5% and 25%;
+clean audits for three May schedules in 2018 weather; that the six-rule portfolio costs no more
+than the default rule in one November case; that June has a lower P50 than November with 1 crane;
+that 2 cranes beat 1 and 3 for a May start; that extra or removed working time moves the cost the
+right way; a sane range for the calm-wind gap; and the bound estimate in two weather-years.
+
+The reference numbers:
 
 - Worked example: latest legal start for a 5 h ≤9 m/s lift = **15:00**; startable
   fraction on the bundled series ≈ **13.3%** of hours.
@@ -58,8 +66,8 @@ test suite's assertions.
   44%, against its own reference (€3.14M).
 - Single-year deterministic (2020 weather): Nov / 1 crane = **€6.32M · 191 d**.
 - A summer start is cheaper and shorter than a November start, at every crane count.
-- Every scheduled plan passes `audit()` with zero violations (286 tasks on the
-  recommended plan).
+- The recommended plan passes `audit()` in 2018 weather with zero violations (286 tasks). The
+  19-year sweep does not run the audit.
 
 ## 4. Architecture — a one-way pipeline with three seams
 
@@ -130,7 +138,8 @@ aggregate summary.
   pass). Same inputs → identical schedule → reproducible numbers.
 - **Validation ≠ audit.** `weather.validate_worked_example()` checks that the *kernel*
   reproduces a hand-computed case; `scheduler.audit()` re-checks a finished *schedule* using
-  the scheduler's own rule checks, so it would not catch an error in a rule check. Both run in tests and shown in the auditor tab.
+  the scheduler's own rule checks, so it would not catch an error in a rule check. Both
+  run in the tests and are shown in the auditor tab.
 - **Resources: unlimited, mob-cost-limited.** Crews are dedicated —
   one per task per turbine, scaling with parallelism; no pooled option. Crane count is a
   **decision variable** the optimiser searches (1–4; more than 4 is not searched). The 48-plan
@@ -169,11 +178,11 @@ assumption, and §4's seams make each a localised future change, not a rewrite.
 5. `planner/cost.py` — cost engine
 6. `planner/risk.py` + `planner/optimize.py` — sweep, recommender, calm-wind reference
 7. `planner/explain.py` + `planner/llm.py` — why-traces + LLM boundary
-8. `demo/server.py` + `tests/` — UI + regression suite against §3 targets
+8. `demo/server.py` + `tests/` — UI + test suite (what it asserts is listed in §3)
 
 ## 10. How we know it's right
 
 The §3 regression targets are the acceptance test. The build is done when: the
-worked example validates, every plan audits clean, the naive and seasoned numbers
+worked example validates, the audited schedules are clean, the naive and seasoned numbers
 reproduce within rounding, and the optimiser recommends the summer/2-crane plan and
 reports its gap to the calm-wind reference cost. Only then does it ship.

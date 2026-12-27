@@ -11,7 +11,7 @@ runs, and the test suite checks two weather-years. That can catch a wrong
 bound but cannot prove a right one. Names such as cost_lower_bound are kept
 for compatibility.
 
-The portfolio scheduler (scheduler.py) is fast and audited but not provably
+The portfolio scheduler (scheduler.py) is fast but not provably
 optimal. This module estimates how low the cost of any schedule could go,
 using CAPACITY relaxations of the problem:
 

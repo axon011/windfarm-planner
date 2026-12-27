@@ -1399,7 +1399,8 @@ CHAT_TOOLS = [
      "description": "The engine's recommended plan vs the naive Nov/1-crane "
      "baseline: both costs, the saving, the gap to a calm-wind "
      "reference cost (gap_to_floor_pct, a share of the plan's own P50; the "
-     "reference is not a proven lower bound), and whether every scheduled task passed the audit.",
+     "reference is not a proven lower bound), and the audit result, which "
+     "covers one schedule only: the recommended plan in 2018 weather.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "trace_turbine",
      "description": "Explain why the last turbine hands over when it does — how "
@@ -1564,7 +1565,8 @@ def _run_chat_tool(name: str, args: dict) -> dict:
                                    "cost_p50_eur": n["p50"], "days_on_site": n["days"]},
                 "saving_p50_eur": c["savingP50"],
                 "gap_to_floor_pct": c["gapPct"],
-                "audit": f"{c['auditTasks'] - c['auditProblems']}/{c['auditTasks']} tasks clean"}
+                "audit": f"{c['auditTasks'] - c['auditProblems']}/{c['auditTasks']} tasks clean "
+                         "(recommended plan, 2018 weather only)"}
     if name == "trace_turbine":
         return {"explanation": trace7()}
     if name == "find_plans":
@@ -1794,7 +1796,8 @@ def api_onepager():
                  f"are blade-liftable vs ~35% in November. Saves "
                  f"{eur(c['savingP50'])} vs the obvious November start."),
         method=("Deterministic engine: plug-in constraint checks validated against "
-                "the workbook's worked example; every schedule audited; costs traced "
+                "the workbook's worked example; one schedule of this plan "
+                "audited (2018 weather); costs traced "
                 "to the workbook; risk = the full historical-year sweep."),
         assumptions=("Limits applied to the mean wind series (gust factor as "
                      "stress-test). Crews unlimited & dedicated, one per task per "
