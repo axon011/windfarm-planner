@@ -1,6 +1,11 @@
 """
-Arithmetic verification agent — an INDEPENDENT, clean-room re-computation of the
-cost engine, cross-checked against the raw workbook. Deliberately deterministic:
+Arithmetic verification: a SEPARATE re-computation of the cost total, compared
+with cost.py and with the rates in the raw workbook.
+
+Separate: its own cost code, and rates read straight from the Excel Cost sheet.
+Taken from the engine: the schedule itself (task times, durations, crew sizes),
+crane_type(), and the hours per labour day. An error in those would not show up
+here. Deliberately deterministic:
 to check arithmetic you want a second implementation, not an LLM (an LLM's sums
 would themselves need checking). It reports facts as they are — including the
 assumptions that CANNOT be verified from the workbook.
@@ -71,7 +76,7 @@ def check_provenance(raw, cb) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 2. INDEPENDENT ARITHMETIC — recompute the total from the schedule using the
+# 2. SEPARATE ARITHMETIC: recompute the total from the schedule using the
 #    RAW rates and the workbook's stated rules, then compare to cost.py.
 # ---------------------------------------------------------------------------
 def recompute(sched, raw, hours_per_mob_day: int) -> dict:
@@ -115,12 +120,12 @@ def recompute(sched, raw, hours_per_mob_day: int) -> dict:
 
 
 def check_arithmetic(sched, raw) -> bool:
-    print("\n2. INDEPENDENT ARITHMETIC  (clean-room recompute vs cost.py)")
+    print("\n2. SEPARATE ARITHMETIC  (own cost code + raw rates vs cost.py)")
     eng = compute(sched)
     hpd = load_workbook().cost.hours_per_labour_day     # the engine's actual choice
     mine = recompute(sched, raw, hours_per_mob_day=hpd)
     match = round(mine["TOTAL"]) == round(eng.total)
-    print(f"{PASS if match else FAIL}total: independent €{mine['TOTAL']:,.0f}  vs  "
+    print(f"{PASS if match else FAIL}total: recomputed €{mine['TOTAL']:,.0f}  vs  "
           f"engine €{eng.total:,.0f}")
     print(f"     components: Cranes €{mine['Cranes']:,.0f} · Site €{mine['Site Cost']:,.0f} "
           f"· Security €{mine['Site Security']:,.0f} · Labour €{mine['Labour work']:,.0f} "

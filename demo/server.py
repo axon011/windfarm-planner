@@ -349,9 +349,9 @@ def _search(gust: float = 1.0, rsv: str | None = None) -> dict:
             return _cache[key]
     ranked = []
     for m in MONTHS.values():
-        for c in (1, 2, 3, 4):       # all counts — the "why" text says 48 plans, so
-                                     # rank 48 (4 is always dominated, but prove it
-                                     # live rather than assert it; warm cache = free)
+        for c in (1, 2, 3, 4):       # all counts: the "why" text says 48 plans, so
+                                     # rank all 48 (4 cranes is priced too, not
+                                     # assumed to lose; warm cache = free)
             t0 = time.monotonic()
             try:
                 ranked.append(plan(m, c, gust, rsv=rsv))
@@ -394,7 +394,14 @@ def _why_text(srch: dict, rec: dict, naive: dict) -> str:
               f"({eur(rec['p50'])} vs {eur(runner['p50'])}) but a tighter "
               f"bad-weather tail ({eur(rec['p90'])} vs {eur(runner['p90'])} "
               f"at P90), so risk-adjusted it wins.")
-    s += " A second main crane cuts the campaign; a third saves no time."
+    # the neighbouring crane counts, straight from the search
+    alts = [f"{p['cranes']} crane{'s' if p['cranes'] > 1 else ''}, "
+            f"{p['days']} days, {eur(p['p50'])}" for p in sorted(srch["all"], key=lambda p: p["cranes"])
+            if p["monthName"] == rec["monthName"]
+            and abs(p["cranes"] - rec["cranes"]) == 1]
+    if alts:
+        s += (f" This plan typically takes {rec['days']} days. The same start with "
+              f"other crane counts: {'; '.join(alts)}.")
     return s
 
 
@@ -687,7 +694,8 @@ def api_location(body: Location):
 
 
 def _evidence(rm: int, rc: int, rsv: str) -> dict:
-    """The floor / optimality-gap / audit — these depend on weather+rules and
+    """The calm-wind reference cost (key "floor", not a proven lower bound),
+    the gap to it (share of the plan's P50) and the audit. These depend on weather+rules and
     the recommended scenario, but NOT on the cost book (optimality_gap uses the
     base workbook cost throughout). Cache on (scenario, rules) so a cost change
     reuses them instead of re-scheduling — the 2 s that made cost feel slow."""
@@ -1059,7 +1067,7 @@ def _reuse_scheds(spec: dict, old_rsv: str, new_rsv: str) -> int:
             spot = spot or cands[0]
         if not untouched or spot is None:
             continue
-        if scheduler.audit(spot, _wf(g, new_rsv)):    # belt: re-prove one
+        if scheduler.audit(spot, _wf(g, new_rsv)):    # belt: re-check one
             continue
         with _lock:
             _cache[("scheds", m, c, g, new_rsv)] = ent
@@ -1396,8 +1404,10 @@ CHAT_TOOLS = [
          "required": ["month", "cranes"]}},
     {"name": "get_recommendation",
      "description": "The engine's recommended plan vs the naive Nov/1-crane "
-     "baseline: both costs, the saving, the optimality gap to the perfect-"
-     "weather floor, and whether every scheduled task passed the audit.",
+     "baseline: both costs, the saving, the gap to a calm-wind "
+     "reference cost (gap_to_floor_pct, a share of the plan's own P50; the "
+     "reference is not a proven lower bound), and the audit result, which "
+     "covers one schedule only: the recommended plan in 2018 weather.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "trace_turbine",
      "description": "Explain why the last turbine hands over when it does — how "
@@ -1470,12 +1480,15 @@ CHAT_SYSTEM = (
     "forecast risk — the gust multiplier is available as a stress-test the "
     "user can run, but no headline forecast-margin number is precomputed, so "
     "offer to run it rather than quoting a figure. If asked whether the plan "
-    "is optimal: honest answer — every quoted number is the CHEAPEST of six "
-    "independent audited scheduling strategies per weather-year (never worse "
-    "than any single one), and a certified lower bound (no schedule can beat "
-    "it: about €2.9M with weather removed) puts the recommended plan within "
-    "about 23%; most of that slack is the bound's generosity (it assumes "
-    "impossibly perfect weather-packing), not proven waste. For things the "
+    "is optimal, say honestly that it is not proven optimal. Every quoted "
+    "number is the CHEAPEST of six "
+    "scheduling rules per weather-year (never worse "
+    "than any single one). For comparison, the recommended plan's P50 is "
+    "about 23% above the same greedy scheduler run in constant calm wind "
+    "(about €2.9M). That is a reference value, not a proven lower bound, and "
+    "it does not show how much could still be saved. gap_to_floor_pct is the "
+    "same gap as a share of the plan's own cost, so it is smaller (about "
+    "19%). For things the "
     "engine truly "
     "doesn't model (a crane breakdown, a supplier switch), say what it can and "
     "can't show. Be honest about limits. When the user works backwards from a "
@@ -1559,7 +1572,8 @@ def _run_chat_tool(name: str, args: dict) -> dict:
                                    "cost_p50_eur": n["p50"], "days_on_site": n["days"]},
                 "saving_p50_eur": c["savingP50"],
                 "gap_to_floor_pct": c["gapPct"],
-                "audit": f"{c['auditTasks'] - c['auditProblems']}/{c['auditTasks']} tasks clean"}
+                "audit": f"{c['auditTasks'] - c['auditProblems']}/{c['auditTasks']} tasks clean "
+                         "(recommended plan, 2018 weather only)"}
     if name == "trace_turbine":
         return {"explanation": trace7()}
     if name == "find_plans":
@@ -1789,7 +1803,8 @@ def api_onepager():
                  f"are blade-liftable vs ~35% in November. Saves "
                  f"{eur(c['savingP50'])} vs the obvious November start."),
         method=("Deterministic engine: plug-in constraint checks validated against "
-                "the workbook's worked example; every schedule audited; costs traced "
+                "the workbook's worked example; one schedule of this plan "
+                "audited (2018 weather); costs traced "
                 "to the workbook; risk = the full historical-year sweep."),
         assumptions=("Limits applied to the mean wind series (gust factor as "
                      "stress-test). Crews unlimited & dedicated, one per task per "

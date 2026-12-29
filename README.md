@@ -79,19 +79,20 @@ tighter bad-year tail.
 and it still wins — because the dominant cost is not the crane, it is the *site*
 standing idle at €8.5k/day. Compressing 189 days to 64 saves more than the crane adds.
 
-### How close to optimal?
+### How far above a calm-wind run?
 
-The "lower bound" is the same list-scheduling heuristic run under constant calm
+The calm-wind reference cost is the same list-scheduling heuristic run under constant calm
 wind (5 m/s, below every lift limit), with working hours still applied
-(`perfect_weather_cost` in `planner/optimize.py`). It is not an exact solver's
-bound: a better scheduler could in principle beat it.
+(`perfect_weather_cost` in `planner/optimize.py`). It is not a proven
+lower bound: a better scheduler could beat it, so it does not show how close the plan is
+to optimal.
 
-For the recommended plan it is €2.90M against a P50 of €3.56M. By the formula in
-`optimality_gap`, (P50 − floor) / P50, that is **18.6%** of the plan's cost; the plan
-costs **23% more** than the floor (3.56 / 2.90). The naive November plan has its own
-floor (€3.14M): it is 44% of its cost above it, or 78% more. Part of the gap is the
-floor's generosity (no weather waiting at all), but the number is a heuristic
-reference point, not proof of how much is left.
+For the recommended plan it is €2.90M against a P50 of €3.56M. The plan
+costs **23% more** than the reference (3.56 / 2.90). `optimality_gap` reports the same gap
+as a share of the plan's own cost, (P50 − reference) / P50, which is **18.6%**. The code
+calls the reference `floor`. The naive November plan has its own reference (€3.14M): it
+costs 78% more, or 44% as a share of its own cost. The reference has no weather waiting
+at all, so the gap is not a measure of how much could still be saved.
 
 ![Verification and the full search](docs/img/verification.jpg)
 
@@ -116,8 +117,8 @@ reference point, not proof of how much is left.
 This was the central design judgement, so it is worth stating plainly.
 
 **No LLM decides when a crane lifts.** The scheduling is a deterministic simulator
-over an hourly wind series. Same inputs, same plan, every time — and `audit()`
-re-proves the result from scratch afterwards.
+over an hourly wind series. Same inputs, same plan, every time, and `audit()`
+can re-check a finished schedule against the same rules.
 
 **The LLM sits at the human edges only**, where language genuinely is the problem:
 
@@ -146,21 +147,24 @@ choice I made). A user can see which is which, and switch the assumptions off.
 
 ## Verification
 
-Cost engines are easy to get quietly wrong, so correctness is checked three
-independent ways rather than asserted:
+Cost engines are easy to get quietly wrong, so correctness is checked in three
+ways:
 
-1. **`audit()`** independently re-proves every schedule it produces — all 286
-   tasks of the recommended plan against precedence, per-crane serialisation, and
-   hour-by-hour constraint compliance, with zero violations. It uses the same
-   plug-in checks the scheduler used, so a user-added rule gets audited too.
-2. **`verify_engine.py`** is a clean-room recompute: it reads the raw Excel cost
-   sheet directly, rebuilds the total from first principles, and compares against
-   the engine **to the euro**. It also proves sensitivity invariants — raise the
-   crane rate €1,000/day and the total must rise by exactly €1,000 × crane-days —
+1. **`audit()`** re-checks a finished schedule against precedence, per-crane
+   serialisation, and hour-by-hour constraint compliance. The demo runs it on the
+   recommended plan in one weather-year (2018): 286 tasks, zero violations. It uses the
+   same plug-in checks as the scheduler, so it covers user-added rules, but it would not
+   catch an error in a check itself.
+2. **`verify_engine.py`** recomputes the cost of one schedule: it reads the rates
+   from the raw Excel cost sheet, rebuilds the total with its own cost code, and compares
+   against the engine **to the euro**. It takes the schedule, the crane types and the hours
+   per labour day from the engine, so it checks the cost arithmetic, not the schedule. It
+   also checks sensitivity invariants (raise the crane rate €1,000/day and the total must
+   rise by exactly €1,000 × crane-days)
    and then *lists the assumptions it cannot prove* instead of burying them.
-3. **The test suite** pins structural facts, not just numbers: the 15:00 latest
-   legal start; more allowed hours must never cost more; the lower bound must
-   never exceed the achieved cost.
+3. **The test suite** checks structural facts, not the euro results above: the 15:00 latest
+   legal start; more allowed hours must never cost more; the estimated lower
+   bound must not exceed the achieved cost in two sample weather-years.
 
 That third category matters most. The engine's numbers are only "correct"
 relative to its inputs and rules — not validated against a real invoice — and the
@@ -204,11 +208,13 @@ implementing one interface.
 | `planner/scheduler.py` | List scheduler over a 6-rule tie-break portfolio; cranes are single-server queues. |
 | `planner/cost.py` | Cranes per physical unit, site, security, labour, crew mobilisation at peak deployment. |
 | `planner/risk.py` | Replays a plan across every historical year; classifies failures instead of dropping them. |
-| `planner/bounds.py` | A capacity-based cost lower bound, exercised by the test suite. The €2.90M reference above does not come from this module; it comes from `perfect_weather_cost` in `planner/optimize.py`. |
+| `planner/bounds.py` | A capacity-based estimate of a cost lower bound, not formally proven. The test suite checks it against two weather-years. The €2.90M reference above does not come from this module; it comes from `perfect_weather_cost` in `planner/optimize.py`. |
 
 One design note worth calling out: a plain greedy scheduler with a single
-tie-break runs up to 13% over in stormy years, so `run_best()` executes six
-deterministic tie-break rules and keeps the cheapest. That is a portfolio, not a
+tie-break can cost noticeably more, so `run_best()` executes six deterministic
+tie-break rules and keeps the cheapest. Over the 19 synthetic weather-years, the
+default rule alone costs up to 14.6% more than the cheapest of the six for the
+November plan with 1 crane, and up to 6.5% more for the June plan with 2 cranes. That is a portfolio, not a
 heuristic gamble — it can never be worse than any single rule.
 
 ---
@@ -223,7 +229,7 @@ python -m planner.scheduler     # build one schedule, audit it
 python -m planner.cost          # price it
 python -m pytest -q             # 15 tests, about a minute
 
-python verify_engine.py         # independent clean-room cost check
+python verify_engine.py         # separate recompute of the cost total
 python -m uvicorn demo.server:app --port 8600   # the UI above
 ```
 

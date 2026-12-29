@@ -227,21 +227,20 @@
     <div class="grid11">
       <div class="col">
         <div class="card" style="padding:20px 24px">
-          <div class="h3"><span class="mark">A</span>How close to perfect is this plan?</div>
-          <p class="lead">Same engine run with weather removed — a hard lower bound no schedule can beat.</p>
-          <div class="floorbar"><div class="f" id="floorF" style="width:89%">Physical floor —</div><div class="w" id="floorW" style="width:11%">—</div></div>
+          <div class="h3"><span class="mark">A</span>How far is this plan above a calm-wind run?</div>
+          <p class="lead">The same greedy scheduler run in constant calm wind. A reference value, not a proven lower bound.</p>
+          <div class="floorbar"><div class="f" id="floorF" style="width:89%">Calm-wind reference —</div><div class="w" id="floorW" style="width:11%">—</div></div>
           <div class="legend">
-            <span><i class="sw" style="background:var(--floor)"></i>Irreducible: work, working hours, precedence</span>
-            <span><i class="sw" style="background:#ec1c24"></i>Weather delay — the naive November plan wastes <b id="naivegap" style="color:var(--ink)">—</b></span>
+            <span><i class="sw" style="background:var(--floor)"></i>Calm-wind reference cost: work, working hours, precedence, crane queues</span>
+            <span><i class="sw" style="background:#ec1c24"></i>Cost above the reference, as a share of the plan's own cost. Naive November plan: <b id="naivegap" style="color:var(--ink)">—</b></span>
           </div>
         </div>
         <div class="card" style="padding:20px 24px">
-          <div class="h3"><span class="mark">C</span>Proof, not promises</div>
-          <p class="lead">Independent checks re-run on every plan before it is shown.</p>
+          <div class="h3"><span class="mark">C</span>What was checked</div>
+          <p class="lead">The audit covers the recommended plan in one weather year (2018) and uses the same rule checks as the scheduler.</p>
           <div class="check"><span class="ok">✓</span><span><b>Audit clean</b> — <span id="audittxt">…</span></span></div>
           <div class="check"><span class="ok">✓</span><span><b>Kernel validated</b> — reproduces the worked example (latest 5-h lift start 15:00 · 13.3% of hours startable).</span></div>
-          <div class="check"><span class="ok">✓</span><span><b>Scheduler verified</b> — multi-rule portfolio beats naive greedy by up to 13% in stormy years; tested vs randomised search.</span></div>
-          <div class="check" style="margin-bottom:0"><span class="ok">✓</span><span><b>Levers stress-tested</b> — demob and winter-prep gating tried and rejected with numbers.</span></div>
+          <div class="check" style="margin-bottom:0"><span class="ok">✓</span><span><b>Six scheduling rules compared</b>: the cheapest is kept for each weather-year. With the base rules and costs, the default rule alone costs up to 14.6% more for the November 1-crane plan and up to 6.5% more for June with 2 cranes (19 synthetic weather-years).</span></div>
         </div>
       </div>
       <div class="col">
@@ -361,7 +360,7 @@
     </div>
   </section>
 
-  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six audited scheduling strategies per weather-year; a certified lower bound (≈€2.9M, weather removed) puts the recommended plan within ~23% of any possible schedule · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
+  <footer>Assumptions: limits applied to the mean wind series (the gust knob is a stress-test, not a forecast) · starts modelled on the 15th of the month · every quote = cheapest of six scheduling rules per weather-year; the recommended plan costs ~23% more than the same greedy scheduler run in calm wind (≈€2.9M), a reference value and not a proven lower bound · crews unlimited &amp; dedicated, one per task per turbine, mobilisation charged at peak deployment · German national holidays only · historical years used as weather scenarios, not forecasts · input data is synthetic (see data/).</footer>
 </div>
 
 <script>
@@ -781,12 +780,12 @@ async function loadContext(){
     $('costbadge').style.display = '';
   } else { $('costbadge').style.display = 'none'; }
   $('decsave').textContent = 'Saves ' + eurM(c.savingP50) + ' against the obvious November plan.';
-  $('floorF').textContent = 'Physical floor ' + eurM(c.floor);
+  $('floorF').textContent = 'Calm-wind reference ' + eurM(c.floor);
   $('floorF').style.width = (100 - c.gapPct) + '%';
   $('floorW').textContent = '+' + c.gapPct + '%';
   $('floorW').style.width = c.gapPct + '%';
   $('naivegap').textContent = c.naiveGapPct + '%';
-  $('audittxt').textContent = c.auditTasks + ' tasks: precedence, crane & crew clashes, wind limits, working hours. ' + c.auditProblems + ' violations.';
+  $('audittxt').textContent = c.auditTasks + ' tasks: precedence, crane clashes, wind limits, working hours and the other active rules. ' + c.auditProblems + ' violations.';
   const rows = c.ranking.map((p, i) =>
     '<tr' + (i === 0 ? ' class="win"' : '') + '><td>' + p.monthName + ' · ' + p.cranes + (p.cranes>1?' cranes':' crane') +
     (i === c.ranking.length - 1 ? ' <span style="color:var(--muted)">(the obvious plan)</span>' : '') + '</td>' +
